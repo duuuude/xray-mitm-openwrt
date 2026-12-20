@@ -1,6 +1,6 @@
 # Xray MITM OpenWrt — Master Plan
 
-Status: milestone roadmap; last audited 2026-10-07
+Status: milestone roadmap; last audited 2026-12-20
 
 This plan is based on the actual canonical repository, not on an earlier plan
 or historical checkout.
@@ -11,11 +11,9 @@ The authoritative source is:
 
 - Repository: `https://github.com/duuuude/xray-mitm-openwrt.git`
 - Public branch: `main`
-- Review/audit baseline: `20ca07b44e2afbf49d3c27e0927b543a545a239d`, observed
-  `main` at the 2026-10-07 audit after PR #99. This is a milestone baseline,
-  not a requirement to rewrite the plan after every merge.
-- Published package baseline: `v0.4.5`, `0.4.5-r1`, for the 25.12/APK feed;
-  published 2026-10-02. Later development commits do not retarget that release.
+- Review/audit baseline: `25d6c618d3f850b95973e0799b191714d3128d16`, observed
+  on main after PR #102 on 2026-12-20.
+- Published package baseline: `v0.4.6`, `0.4.6-r1`, for OpenWrt 25.12/APK.
 - Canonical clone root: `<repo-root>`
 - Temporary task worktrees: `<workspace-root>/worktrees/`
 
@@ -85,12 +83,14 @@ Its independent designated PR Reviewer review/receipt and exact-candidate checks
 passed; the exact-main APK run `37583480020` succeeded. This is coordination and
 build evidence, not signing, installation or publication evidence.
 
-The owner authorized a small **v0.4.6 release-preparation PR** on 2026-10-07:
-package/display version, dated changelog and this meaningful milestone update.
-v0.4.6 remains unpublished. Merge, exact merged-main preflight and artifact
-qualification, production signing/tagging and publication remain separate gates;
-the existing 0.4.5 artifact and immutable lab-signer pin must not be reused as
-0.4.6 package evidence. Public release scope remains 25.12/APK-only.
+## Installer milestone — 2026-12-20
+
+PR #100 prepared the published v0.4.6 release. PR #101 refined APK sidecar
+validation. PR #102 fixed shell argument handling and restricted APK feed
+selection. The Windows argument check, simulated macOS and Ubuntu installs,
+and published v0.4.6 asset verification passed on the reviewed PR #102 head.
+These checks do not establish native installation or recovery on hardware.
+The owner requested v0.4.7 publication without contacting the router.
 
 ## Historical merged and lab evidence through 2026-10-01
 
@@ -647,12 +647,10 @@ matrix or clearly label manual inputs as unsupported experiments.
 
 ## Priority order and PR discipline
 
-The audited main is `20ca07b44e2afbf49d3c27e0927b543a545a239d`. Published
-v0.4.5 remains pinned to its separately verified release commit. No product
-implementation or release publication is authorized by this reconciliation. The local
-lab helper's immutable `c5fb835…` pin is separate from the production publisher;
-do not silently update it to follow main. This audit did not inspect the live
-router or temporary feed and makes no new health or cleanup claim.
+The audit baseline above includes PR #102. The latest verified public
+installer at this milestone is v0.4.6. Keep the lab helper’s historical
+signing pin separate from production publication. This audit makes no new
+router health or cleanup claim.
 
 Use one coherent candidate, applicable offline/CI gates and independent
 review-v2. Request explicit owner squash-merge approval only after those gates
@@ -664,7 +662,7 @@ new metadata candidate requiring its own independent review and applicable CI.
 
 | Priority | Next action / initiative | Type | Reason |
 | --- | --- | --- | --- |
-| 1 | Prepare v0.4.6 metadata and qualify this exact preparation candidate; stop before separately owner-approved merge/signing/publication. | Owner-selected release preparation | Task D and registered-role routing are complete; dated release metadata and meaningful milestone reconciliation are the remaining preparation work. |
+| 1 | Qualify v0.4.7 release metadata, the exact main build and the published installer. | Owner-selected release | PR #102 fixed the one-command installer. Keep the guides pinned to the verified release until the new asset passes verification. |
 | 2 | Select any later unresolved product/manual-qualification item only with a scoped assignment; native 24.10/IPK and public distribution require their own evidence. | Proposed later work | Package builds and installer trust groundwork do not establish native runtime, hardware behavior or installed-package rollback. |
 
 ## Completed Stage 3 qualification record — merged PR #41
@@ -934,15 +932,12 @@ A documentation milestone does not itself initiate this release sequence.
 
 ## Recommended next state change
 
-### Owner-selected next slice: v0.4.6 release preparation
+### Owner-selected next slice: v0.4.7 installer release
 
-The disposable-key signing-component regression is complete in PR #97, with
-the host-isolation limitation preserved above; it is not the next task to replay.
-Finish one small v0.4.6 metadata/milestone PR, validate it and obtain independent
-exact-candidate review and applicable CI. Request separate owner squash-merge
-approval after readiness. Then qualify fresh merged main with release preflight
-and its own exact-version APK artifact before requesting any production
-signing/tag/publication authority. Do not republish or retarget public v0.4.5.
+Qualify the version metadata, exact merged-main build and release preflight.
+Promote only that build through the signed tag and protected feed workflow.
+After verifying the new release asset, switch both guides and the published
+installer check to its versioned URL and checksum together.
 
 Keep issue #27 open while native 24.10/IPK qualification and a supported public
 distribution path are missing. A draft update may explain completed IPK builds
