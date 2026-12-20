@@ -9,6 +9,8 @@ import tempfile
 import unittest
 from pathlib import Path
 
+from check_published_installer import PUBLISHED_SHA256, PUBLISHED_URL, check
+
 
 ROOT = Path(__file__).resolve().parents[1]
 INSTALLER = ROOT / "install.sh"
@@ -18,7 +20,7 @@ PUBLIC_KEY = ROOT / "keys/xray-mitm-feed-v1.pem"
 VERSION_CHECK = ROOT / "scripts/check-release-version.sh"
 RELEASE_NOTES = ROOT / "scripts/release-notes.sh"
 EXPECTED_KEY_SHA256 = "3e0dc07ffef69d1512500b6add486381d8c261a8ec3fcce54fa403b35320df8a"
-EXPECTED_INSTALLER_SHA256 = "1dd25456a33ebfe21e780519a3a901ae09e54668cbde4493a96cfb3185ef4b63"
+EXPECTED_INSTALLER_SHA256 = "48787b593b27697f01cf6f23c504c35e10e3ebcab76676972d222938517e949f"
 PACKAGE_VERSION = next(
     line.split(":=", 1)[1].strip()
     for line in (ROOT / "xray-mitm/Makefile").read_text(encoding="utf-8").splitlines()
@@ -169,10 +171,20 @@ class SignedFeedTests(unittest.TestCase):
         for readme in (ROOT / "README.md", ROOT / "README.fa.md"):
             text = readme.read_text(encoding="utf-8")
             self.assertNotIn("raw.githubusercontent.com", text)
-            self.assertIn(
-                "https://duuuude.github.io/xray-mitm-openwrt/install.sh", text
-            )
-            self.assertEqual(text.count(EXPECTED_INSTALLER_SHA256), 4)
+            commands = [line for line in text.splitlines()
+                        if line.startswith(("ssh ", "ssh.exe ", "(d=$(mktemp"))]
+            self.assertEqual(len(commands), 3)
+            for command in commands:
+                self.assertIn(f"wget -O install.sh {PUBLISHED_URL} &&", command)
+                self.assertIn(f" = x{PUBLISHED_SHA256} ||", command)
+            self.assertEqual(text.count(PUBLISHED_SHA256), 4)
+        self.assertIn("sha256sum -c INSTALLER_SHA256", workflow)
+
+    def test_reject_unpublished_or_wrong_installer(self) -> None:
+        with self.assertRaises(ValueError):
+            check(PUBLISHED_URL, b"truncated")
+        with self.assertRaises(ValueError):
+            check("https://example.invalid/install.sh", INSTALLER.read_bytes())
 
     def test_release_checksums_use_final_github_asset_names(self) -> None:
         workflow = WORKFLOW.read_text(encoding="utf-8")
@@ -199,8 +211,8 @@ class SignedFeedTests(unittest.TestCase):
         self.assertIn("usign -F -p", text)
         self.assertIn("OPKG_KEY_FINGERPRINT", text)
         self.assertIn('"${#OPKG_KEY_FINGERPRINT}" -eq 16', text)
-        self.assertIn('"$APK_BIN" add xray-mitm luci-app-xray-mitm', text)
-        self.assertIn('"$APK_BIN" upgrade xray-mitm luci-app-xray-mitm', text)
+        self.assertIn('scoped_apk add xray-mitm luci-app-xray-mitm', text)
+        self.assertIn('scoped_apk upgrade xray-mitm luci-app-xray-mitm', text)
         self.assertIn('"$OPKG_BIN" install xray-mitm luci-app-xray-mitm', text)
         self.assertIn('"$OPKG_BIN" upgrade xray-mitm luci-app-xray-mitm', text)
         self.assertIn("OPKG_FEED_NAME='xray_mitm'", text)

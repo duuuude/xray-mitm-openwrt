@@ -380,16 +380,61 @@ write_atomic "$work_dir/xray-mitm-feed.keep" "$KEEP_FILE" 0644
 
 say 'Refreshing signed package metadata...'
 if [ "$PLATFORM_PACKAGE_MANAGER" = 'apk' ]; then
-	if ! "$APK_BIN" update; then
+	# Override both /etc/apk/repositories and repositories.d for EVERY invocation.
+	# The system trust store and the normal installed database remain in effect.
+	repos="$work_dir/install.list"
+	cp "$work_dir/xray-mitm.list" "$repos"
+	scoped_apk() {
+		"$APK_BIN" --repositories-file "$repos" "$@"
+	}
+
+	# A working installation usually has all dependencies already. Only widen
+	# the solver's view if the project alone cannot satisfy the transaction.
+	can_resolve() {
+		scoped_apk add --simulate xray-mitm luci-app-xray-mitm &&
+			scoped_apk upgrade --simulate xray-mitm luci-app-xray-mitm
+	}
+
+	# Use only active, stock HTTPS dependency indexes for this exact OS/CPU.
+	# Do not enable commented feeds, guess mirrors or include kmods/routing.
+	add_dependency_feeds() {
+		case "${DISTRIB_ARCH:-}" in
+			''|*[!A-Za-z0-9_-]*) return 1 ;;
+		esac
+		prefix="https://downloads.openwrt.org/releases/$PLATFORM_RELEASE/packages/$DISTRIB_ARCH"
+		found=0
+		for list in "$REPOSITORIES_DIR"/*.list; do
+			[ -f "$list" ] || continue
+			for section in base packages luci; do
+				index="$prefix/$section/packages.adb"
+				if grep -Fxq "$index" "$list" && ! grep -Fxq "$index" "$repos"; then
+					printf '%s\n' "$index" >> "$repos" || return 1
+					found=1
+				fi
+			done
+		done
+		[ "$found" = 1 ]
+	}
+
+	if ! scoped_apk update; then
 		if restore_feed_state; then
 			feed_state_changed=0
-			die 'APK rejected or could not download the package indexes; the previous feed state was restored.'
+			die 'Project index download or signature verification failed; the previous feed state was restored.'
 		fi
 		die 'APK rejected the indexes and automatic rollback was incomplete; use the protected backup.'
 	fi
+	if ! can_resolve > "$work_dir/solve.log" 2>&1; then
+		say 'Checking official OpenWrt dependency feeds...'
+		if ! add_dependency_feeds; then
+			cat "$work_dir/solve.log" >&2
+			die 'Cannot resolve packages from the project alone. Check official OpenWrt dependency feeds.'
+		fi
+		scoped_apk update || die 'Signed dependency index refresh failed. Check connectivity and repository signatures.'
+		can_resolve || die 'APK could not resolve the required packages. No installation attempted.'
+	fi
 
 	say 'Installing or updating xray-mitm and its LuCI page...'
-	if ! "$APK_BIN" add xray-mitm luci-app-xray-mitm; then
+	if ! scoped_apk add xray-mitm luci-app-xray-mitm; then
 		if restore_feed_state; then
 			feed_state_changed=0
 			die 'Package installation failed; the previous feed and package-selection state was restored.'
@@ -397,11 +442,8 @@ if [ "$PLATFORM_PACKAGE_MANAGER" = 'apk' ]; then
 		die 'Package installation failed and automatic rollback was incomplete; use the protected backup.'
 	fi
 
-	# OpenWrt apk v3's add operation records missing packages in world, but it does
-	# not upgrade an already installed package merely because a newer candidate is
-	# available. Run a targeted upgrade so repeat invocations update these two
-	# packages without performing an unsafe system-wide upgrade.
-	if ! "$APK_BIN" upgrade xray-mitm luci-app-xray-mitm; then
+	# On OpenWrt APK v3 add alone can leave installed packages unchanged.
+	if ! scoped_apk upgrade xray-mitm luci-app-xray-mitm; then
 		if restore_feed_state; then
 			feed_state_changed=0
 			die 'Package upgrade failed; the previous feed and package-selection state was restored.'

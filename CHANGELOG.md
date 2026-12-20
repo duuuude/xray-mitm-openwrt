@@ -7,6 +7,14 @@ versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Fixed
+
+- Keep the installer checksum command intact across PowerShell, macOS and
+  Linux shells. Verify the download in a private temporary directory.
+- Limit APK installation to the signed project feed and, when needed,
+  configured official base, packages and LuCI feeds for the current release
+  and architecture. Unrelated feed failures no longer block installation.
+
 ## [0.4.6] - 2026-10-07
 
 ### Fixed

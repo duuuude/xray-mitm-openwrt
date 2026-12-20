@@ -595,8 +595,12 @@ def check_signed_feed(root: Path, errors: list[str]) -> None:
         "usign -F -p",
         "OPKG_KEY_FINGERPRINT",
         '"${#OPKG_KEY_FINGERPRINT}" -eq 16',
-        '"$APK_BIN" add xray-mitm luci-app-xray-mitm',
-        '"$APK_BIN" upgrade xray-mitm luci-app-xray-mitm',
+        '"$APK_BIN" --repositories-file "$repos" "$@"',
+        'scoped_apk update',
+        'scoped_apk add --simulate xray-mitm luci-app-xray-mitm',
+        'scoped_apk upgrade --simulate xray-mitm luci-app-xray-mitm',
+        'scoped_apk add xray-mitm luci-app-xray-mitm',
+        'scoped_apk upgrade xray-mitm luci-app-xray-mitm',
         '"$OPKG_BIN" install xray-mitm luci-app-xray-mitm',
         '"$OPKG_BIN" upgrade xray-mitm luci-app-xray-mitm',
     ):
@@ -604,9 +608,19 @@ def check_signed_feed(root: Path, errors: list[str]) -> None:
             errors.append(f"{installer_relative} signed-feed logic is missing {required}")
     if re.search(r"apk[ \t]+(?:add|upgrade).*--allow-untrusted", installer):
         errors.append(f"{installer_relative} must not bypass APK signature verification")
-    targeted_installer = installer.replace(
-        '"$APK_BIN" upgrade xray-mitm luci-app-xray-mitm', ""
-    ).replace('"$OPKG_BIN" upgrade xray-mitm luci-app-xray-mitm', "")
+    # Only the wrapper may invoke APK. Check the complete list of allowed
+    # actions rather than accepting a safe substring in an unrelated command.
+    apk_commands = re.findall(r'"\$APK_BIN"\s+([^]\n]+)', installer)
+    if apk_commands != ['--repositories-file "$repos" "$@"']:
+        errors.append("APK must use the scoped repository list")
+    for line in installer.splitlines():
+        if "scoped_apk " in line and not re.fullmatch(
+            r"(?:if ! )?scoped_apk (?:update|(?:add|upgrade) (?:--simulate )?"
+            r"xray-mitm luci-app-xray-mitm)(?:; then| &&| \|\| die '[^']*')?",
+            line.strip(),
+        ):
+            errors.append("APK actions must use only the scoped project pair")
+    targeted_installer = installer.replace('"$OPKG_BIN" upgrade xray-mitm luci-app-xray-mitm', "")
     if re.search(r"\$(?:APK|OPKG)_BIN[ \t]+(?:upgrade|install)[ \t]+(?!xray-mitm(?:[ \t]|$))", targeted_installer):
         errors.append(f"{installer_relative} must not upgrade unrelated router packages")
 
