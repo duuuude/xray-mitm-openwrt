@@ -13,6 +13,8 @@ import textwrap
 import unittest
 from pathlib import Path
 
+from check_published_installer import PUBLISHED_SHA256, PUBLISHED_URL
+
 
 ROOT = Path(__file__).resolve().parents[1]
 INSTALLER = ROOT / "install.sh"
@@ -491,6 +493,12 @@ class InstallerTests(unittest.TestCase):
         self.assertEqual(len(lines), 3)
         for line in lines:
             self.assertIn(line + "\n", (ROOT / "README.fa.md").read_text())
+        # Exercise the same command against the unpublished candidate bytes.
+        # The public release URL and pin are tested independently in CI.
+        for line in lines:
+            self.assertIn(" = x" + PUBLISHED_SHA256 + " ||", line)
+        candidate_pin = hashlib.sha256(INSTALLER.read_bytes()).hexdigest()
+        lines = [line.replace(PUBLISHED_SHA256, candidate_pin) for line in lines]
         remote = lines[2]
         self.assertNotRegex(remote, r"""['"\\]""")
         self.assertEqual(lines[0], f"ssh root@192.168.1.1 '{remote}'")
@@ -504,7 +512,7 @@ class InstallerTests(unittest.TestCase):
         self.write_fake("wget", """
             import os, sys, shutil
             from pathlib import Path
-            assert sys.argv[1:] == ["-O", "install.sh", "https://duuuude.github.io/xray-mitm-openwrt/install.sh"]
+            assert sys.argv[1:] == ["-O", "install.sh", os.environ["PUBLISHED_URL"]]
             if os.environ["FAILURE"] == "download":
                 raise SystemExit(4)
             if os.environ["FAILURE"] == "corrupt":
@@ -512,7 +520,7 @@ class InstallerTests(unittest.TestCase):
             else:
                 shutil.copyfile(os.environ["SCRIPT"], "install.sh")
         """)
-        env = {"SCRIPT": str(INSTALLER), "EXPECTED_REMOTE": remote, "FAILURE": failure,
+        env = {"PUBLISHED_URL": PUBLISHED_URL, "SCRIPT": str(INSTALLER), "EXPECTED_REMOTE": remote, "FAILURE": failure,
                "MARKER": str(self.root / "executed")}
         if failure == "installer":
             env["FAKE_UID"] = "1"

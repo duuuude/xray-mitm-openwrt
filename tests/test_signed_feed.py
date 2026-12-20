@@ -9,6 +9,8 @@ import tempfile
 import unittest
 from pathlib import Path
 
+from check_published_installer import PUBLISHED_SHA256, PUBLISHED_URL, check
+
 
 ROOT = Path(__file__).resolve().parents[1]
 INSTALLER = ROOT / "install.sh"
@@ -169,10 +171,20 @@ class SignedFeedTests(unittest.TestCase):
         for readme in (ROOT / "README.md", ROOT / "README.fa.md"):
             text = readme.read_text(encoding="utf-8")
             self.assertNotIn("raw.githubusercontent.com", text)
-            self.assertIn(
-                "https://duuuude.github.io/xray-mitm-openwrt/install.sh", text
-            )
-            self.assertEqual(text.count(EXPECTED_INSTALLER_SHA256), 4)
+            commands = [line for line in text.splitlines()
+                        if line.startswith(("ssh ", "ssh.exe ", "(d=$(mktemp"))]
+            self.assertEqual(len(commands), 3)
+            for command in commands:
+                self.assertIn(f"wget -O install.sh {PUBLISHED_URL} &&", command)
+                self.assertIn(f" = x{PUBLISHED_SHA256} ||", command)
+            self.assertEqual(text.count(PUBLISHED_SHA256), 4)
+        self.assertIn("sha256sum -c INSTALLER_SHA256", workflow)
+
+    def test_reject_unpublished_or_wrong_installer(self) -> None:
+        with self.assertRaises(ValueError):
+            check(PUBLISHED_URL, b"truncated")
+        with self.assertRaises(ValueError):
+            check("https://example.invalid/install.sh", INSTALLER.read_bytes())
 
     def test_release_checksums_use_final_github_asset_names(self) -> None:
         workflow = WORKFLOW.read_text(encoding="utf-8")
