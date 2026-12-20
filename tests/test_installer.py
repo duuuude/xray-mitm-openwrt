@@ -6,6 +6,7 @@ from __future__ import annotations
 import hashlib
 import json
 import os
+import shutil
 import subprocess
 import tempfile
 import textwrap
@@ -20,6 +21,10 @@ OPKG_KEY_DOWNLOAD_NAME = "xray-mitm-feed-v1.usign.pub"
 OPKG_KEY_FINGERPRINT = "a" * 16
 FEED_URL = "https://fixtures.invalid/feed/25.12/all/packages.adb"
 OPKG_FEED_URL = "https://fixtures.invalid/feed/24.10/aarch64_cortex-a53/"
+
+
+PAIR = ["xray-mitm", "luci-app-xray-mitm"]
+PLAN = [["add", "--simulate", *PAIR], ["upgrade", "--simulate", *PAIR]]
 
 
 class InstallerTests(unittest.TestCase):
@@ -116,12 +121,25 @@ class InstallerTests(unittest.TestCase):
             import sys
             from pathlib import Path
 
-            args = sys.argv[1:]
+            assert sys.argv[1] == "--repositories-file"
+            repo = Path(sys.argv[2])
+            assert repo.stat().st_mode & 0o077 == 0
+            indexes = repo.read_text().splitlines()
+            assert indexes[0] == os.environ["XRAY_MITM_FEED_URL"]
+            with Path(os.environ["XRAY_MITM_APK_LOG"] + ".repos").open("a") as log:
+                log.write(json.dumps(indexes) + "\\n")
+            args = sys.argv[3:]
             with Path(os.environ["XRAY_MITM_APK_LOG"]).open("a", encoding="utf-8") as handle:
                 handle.write(json.dumps(args) + "\\n")
 
             if args == ["update"] and os.environ.get("FAKE_APK_UPDATE_FAIL") == "1":
                 raise SystemExit(1)
+            if len(indexes) > 1 and os.environ.get("FAIL_DEP_INDEX") and args == ["update"]:
+                raise SystemExit(1)
+            if "--simulate" in args:
+                if os.environ.get("UNRESOLVED") or (len(indexes) == 1 and os.environ.get("NEED_DEPS")):
+                    raise SystemExit(1)
+                raise SystemExit(0)
             if args[:1] == ["add"] and os.environ.get("FAKE_APK_ADD_FAIL") == "1":
                 raise SystemExit(1)
             if args[:1] == ["upgrade"] and os.environ.get("FAKE_APK_UPGRADE_FAIL") == "1":
@@ -175,6 +193,7 @@ class InstallerTests(unittest.TestCase):
     def run_installer(
         self,
         *,
+        command: list[str] | None = None,
         fake_uid: str = "0",
         key_sha256: str | None = None,
         extra_env: dict[str, str] | None = None,
@@ -210,7 +229,7 @@ class InstallerTests(unittest.TestCase):
         if extra_env:
             env.update(extra_env)
         return subprocess.run(
-            ["sh", str(INSTALLER)],
+            command or ["sh", str(INSTALLER)],
             text=True,
             stdout=subprocess.PIPE,
             stderr=subprocess.PIPE,
@@ -255,6 +274,7 @@ class InstallerTests(unittest.TestCase):
             self.apk_calls(),
             [
                 ["update"],
+                *PLAN,
                 ["add", "xray-mitm", "luci-app-xray-mitm"],
                 ["upgrade", "xray-mitm", "luci-app-xray-mitm"],
             ],
@@ -464,6 +484,114 @@ class InstallerTests(unittest.TestCase):
         self.assertIn("private-key material", result.stderr)
         self.assertEqual(self.apk_calls(), [])
 
+    def bootstrap(self, shell="sh", windows=False, failure=""):
+        # Bind only fixture tools. Never let a test contact an SSH host or URL.
+        lines = [line for line in (ROOT / "README.md").read_text().splitlines()
+                 if line.startswith(("ssh ", "ssh.exe ", "(d=$(mktemp"))]
+        self.assertEqual(len(lines), 3)
+        for line in lines:
+            self.assertIn(line + "\n", (ROOT / "README.fa.md").read_text())
+        remote = lines[2]
+        self.assertNotRegex(remote, r"""['"\\]""")
+        self.assertEqual(lines[0], f"ssh root@192.168.1.1 '{remote}'")
+        self.assertEqual(lines[1], f"ssh.exe root@192.168.1.1 '{remote}'")
+        for name in ("ssh", "ssh.exe"):
+            self.write_fake(name, """
+                import os, sys
+                assert sys.argv[1:] == ["root@192.168.1.1", os.environ["EXPECTED_REMOTE"]]
+                os.execv("/bin/sh", ["sh", "-c", sys.argv[2]])
+            """)
+        self.write_fake("wget", """
+            import os, sys, shutil
+            from pathlib import Path
+            assert sys.argv[1:] == ["-O", "install.sh", "https://duuuude.github.io/xray-mitm-openwrt/install.sh"]
+            if os.environ["FAILURE"] == "download":
+                raise SystemExit(4)
+            if os.environ["FAILURE"] == "corrupt":
+                Path("install.sh").write_text("touch $MARKER")
+            else:
+                shutil.copyfile(os.environ["SCRIPT"], "install.sh")
+        """)
+        env = {"SCRIPT": str(INSTALLER), "EXPECTED_REMOTE": remote, "FAILURE": failure,
+               "MARKER": str(self.root / "executed")}
+        if failure == "installer":
+            env["FAKE_UID"] = "1"
+        return self.run_installer(command=[shell, "-c", lines[int(windows)]], extra_env=env)
+
+    def test_readme_bootstrap_posix_shells(self):
+        for shell in ("sh", "bash", "zsh", "dash"):
+            if shutil.which(shell):
+                with self.subTest(shell=shell):
+                    result = self.bootstrap(shell)
+                    self.assertEqual(result.returncode, 0, result.stderr)
+                    self.assertIn("Authenticated installation/update complete.", result.stdout)
+
+    def test_powershell_literal_remote_payload(self):
+        # This tests the single-quoted payload, not Windows argument passing.
+        result = self.bootstrap(windows=True)
+        self.assertEqual(result.returncode, 0, result.stderr)
+
+    def test_readme_bootstrap_fails_closed(self):
+        for failure, message in (("download", ""), ("corrupt", "checksum mismatch"),
+                                 ("installer", "Run this installer as root")):
+            with self.subTest(failure=failure):
+                result = self.bootstrap(failure=failure)
+                self.assertNotEqual(result.returncode, 0)
+                self.assertIn(message, result.stderr)
+                self.assertFalse((self.root / "executed").exists())
+                self.assertEqual(self.apk_calls(), [])
+
+    def official_feeds(self):
+        self.release_file.write_text("DISTRIB_RELEASE=25.12.5\nDISTRIB_ARCH=aarch64_cortex-a53\n")
+        prefix = "https://downloads.openwrt.org/releases/25.12.5/packages/aarch64_cortex-a53/"
+        feeds = [prefix + name + "/packages.adb" for name in ("base", "packages", "luci")]
+        entries = feeds + [feeds[0], prefix + "routing/packages.adb",
+                           "https://broken.invalid/packages.adb",
+                           prefix.replace("25.12.5", "25.12.4") + "base/packages.adb",
+                           prefix.replace("aarch64_cortex-a53", "arm") + "luci/packages.adb",
+                           "https://downloads.openwrt.org/releases/25.12.5/targets/mediatek/filogic/kmods/x/packages.adb"]
+        (self.repositories_dir / "distfeeds.list").write_text("\n".join(entries) + "\n")
+        return feeds
+
+    def scopes(self):
+        return [json.loads(line) for line in Path(str(self.apk_log) + ".repos").read_text().splitlines()]
+
+    def test_broken_unrelated_indexes_never_used(self):
+        self.official_feeds()
+        result = self.run_installer()
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(self.scopes(), [[FEED_URL]] * 5)
+
+    def test_dependency_fallback_matches_only_active_release_and_cpu(self):
+        feeds = self.official_feeds()
+        result = self.run_installer(extra_env={"NEED_DEPS": "1"})
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(self.scopes(), [[FEED_URL]] * 2 + [[FEED_URL, *feeds]] * 5)
+        self.assertEqual(self.repository_file.read_text(), FEED_URL + "\n")
+
+    def test_disabled_dependency_indexes_stay_disabled(self):
+        feeds = self.official_feeds()
+        (self.repositories_dir / "distfeeds.list").write_text("# " + feeds[0] + "\n")
+        result = self.run_installer(extra_env={"NEED_DEPS": "1"})
+        self.assertNotEqual(result.returncode, 0)
+        self.assertEqual(self.apk_calls(), [["update"], PLAN[0]])
+        self.assertFalse(self.installed_key.exists())
+
+    def test_dependency_failure_stops_before_mutation(self):
+        self.official_feeds()
+        result = self.run_installer(extra_env={"NEED_DEPS": "1", "FAIL_DEP_INDEX": "1"})
+        self.assertNotEqual(result.returncode, 0)
+        self.assertEqual(self.apk_calls(), [["update"], PLAN[0], ["update"]])
+        self.assertFalse(self.repository_file.exists())
+        self.assertEqual(self.world_file.read_text(), "base-files\n")
+
+    def test_unresolved_simulation_stops_before_install(self):
+        self.official_feeds()
+        result = self.run_installer(extra_env={"UNRESOLVED": "1"})
+        self.assertNotEqual(result.returncode, 0)
+        self.assertEqual(self.apk_calls(), [["update"], PLAN[0]] * 2)
+        self.assertFalse(self.installed_key.exists())
+
     def test_apk_update_failure_restores_previous_feed_and_world(self) -> None:
         self.installed_key.write_text("old key\n", encoding="utf-8")
         self.repository_file.write_text("https://old.invalid/packages.adb\n", encoding="utf-8")
@@ -492,7 +620,7 @@ class InstallerTests(unittest.TestCase):
         self.assertIn("previous feed and package-selection state was restored", result.stderr)
         self.assertEqual(
             self.apk_calls(),
-            [["update"], ["add", "xray-mitm", "luci-app-xray-mitm"]],
+            [["update"], *PLAN, ["add", "xray-mitm", "luci-app-xray-mitm"]],
         )
         self.assertFalse(self.installed_key.exists())
         self.assertFalse(self.repository_file.exists())
@@ -511,6 +639,7 @@ class InstallerTests(unittest.TestCase):
             self.apk_calls(),
             [
                 ["update"],
+                *PLAN,
                 ["add", "xray-mitm", "luci-app-xray-mitm"],
                 ["upgrade", "xray-mitm", "luci-app-xray-mitm"],
             ],

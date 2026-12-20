@@ -1,6 +1,6 @@
 # Xray MITM Domain Fronting برای OpenWrt
 
-**نسخه:** `v0.4.5` · **راهنما:** [English](README.md) | فارسی · **پروژه:** [فهرست تغییرات](CHANGELOG.md) | [راهنمای مشارکت](CONTRIBUTING.md)
+**نسخه:** `v0.4.6` · **راهنما:** [English](README.md) | فارسی · **پروژه:** [فهرست تغییرات](CHANGELOG.md) | [راهنمای مشارکت](CONTRIBUTING.md)
 
 این پروژه سرویس مستقل Xray MITM-DomainFronting، داشبورد LuCI و مسیریابی اختیاری PassWall2 را برای روترهای رسمی OpenWrt 25.12 که از APK استفاده می‌کنند فراهم می‌کند.
 
@@ -36,16 +36,18 @@
 
 همین دستور برای نصب اولیه و به‌روزرسانی‌های بعدی استفاده می‌شود. اگر آدرس روتر متفاوت است، `192.168.1.1` را تغییر دهید.
 
-**MAC:**
+ابتدا مخزن امضاشدهٔ پروژه بررسی می‌شود. اگر شبیه‌سازی نصب موفق نباشد، مخازن رسمی و فعال base، packages و LuCI برای همان نسخه و معماری OpenWrt نیز بررسی می‌شوند. اگر checksum نادرست بود، توقف کنید و دستور منتشرشده را بررسی کنید. تأیید صحت را دور نزنید.
+
+**macOS / Linux (Terminal)**
 
 ```sh
-ssh root@192.168.1.1 'wget -qO /tmp/install-xray-mitm.sh https://duuuude.github.io/xray-mitm-openwrt/install.sh && printf "%s  %s\n" "1dd25456a33ebfe21e780519a3a901ae09e54668cbde4493a96cfb3185ef4b63" "/tmp/install-xray-mitm.sh" | sha256sum -c - && sh /tmp/install-xray-mitm.sh'
+ssh root@192.168.1.1 '(d=$(mktemp -d /tmp/xray-bootstrap.XXXXXX) || exit 1; cd $d || exit 1; (wget -O install.sh https://duuuude.github.io/xray-mitm-openwrt/install.sh && { test x$(sha256sum install.sh | cut -c1-64) = x48787b593b27697f01cf6f23c504c35e10e3ebcab76676972d222938517e949f || { echo Installer checksum mismatch >&2; exit 1; }; } && sh install.sh); rc=$?; rm -f install.sh; cd /; rmdir $d; exit $rc)'
 ```
 
-**WINDOWS PC (PowerShell):**
+**Windows (PowerShell)**
 
 ```powershell
-ssh.exe root@192.168.1.1 'wget -qO /tmp/install-xray-mitm.sh https://duuuude.github.io/xray-mitm-openwrt/install.sh && printf "%s  %s\n" "1dd25456a33ebfe21e780519a3a901ae09e54668cbde4493a96cfb3185ef4b63" "/tmp/install-xray-mitm.sh" | sha256sum -c - && sh /tmp/install-xray-mitm.sh'
+ssh.exe root@192.168.1.1 '(d=$(mktemp -d /tmp/xray-bootstrap.XXXXXX) || exit 1; cd $d || exit 1; (wget -O install.sh https://duuuude.github.io/xray-mitm-openwrt/install.sh && { test x$(sha256sum install.sh | cut -c1-64) = x48787b593b27697f01cf6f23c504c35e10e3ebcab76676972d222938517e949f || { echo Installer checksum mismatch >&2; exit 1; }; } && sh install.sh); rc=$?; rm -f install.sh; cd /; rmdir $d; exit $rc)'
 ```
 
 اگر از قبل داخل SSH روتر هستید:
@@ -53,12 +55,12 @@ ssh.exe root@192.168.1.1 'wget -qO /tmp/install-xray-mitm.sh https://duuuude.git
 **ROUTER:**
 
 ```sh
-wget -qO /tmp/install-xray-mitm.sh https://duuuude.github.io/xray-mitm-openwrt/install.sh && printf '%s  %s\n' '1dd25456a33ebfe21e780519a3a901ae09e54668cbde4493a96cfb3185ef4b63' '/tmp/install-xray-mitm.sh' | sha256sum -c - && sh /tmp/install-xray-mitm.sh
+(d=$(mktemp -d /tmp/xray-bootstrap.XXXXXX) || exit 1; cd $d || exit 1; (wget -O install.sh https://duuuude.github.io/xray-mitm-openwrt/install.sh && { test x$(sha256sum install.sh | cut -c1-64) = x48787b593b27697f01cf6f23c504c35e10e3ebcab76676972d222938517e949f || { echo Installer checksum mismatch >&2; exit 1; }; } && sh install.sh); rc=$?; rm -f install.sh; cd /; rmdir $d; exit $rc)
 ```
 
 نصب‌کننده نسخه OpenWrt و package manager را شناسایی می‌کند، checksum نصب‌کننده و feed امضاشده را بررسی می‌کند، نسخه پشتیبان محافظت‌شده می‌سازد و فقط بسته‌های پروژه را نصب یا به‌روزرسانی می‌کند. فقط سه نسخه پشتیبان جدید پروژه نگه داشته می‌شوند و فایل‌های نامرتبط در پوشه پشتیبان دست‌نخورده می‌مانند. PassWall2 نصب نمی‌شود، گواهی ساخته نمی‌شود، MITM روشن نمی‌شود و مسیریابی تغییر نمی‌کند.
 
-SHA-256 ثابت نصب‌کننده این است: `1dd25456a33ebfe21e780519a3a901ae09e54668cbde4493a96cfb3185ef4b63`.
+SHA-256 ثابت نصب‌کننده این است: `48787b593b27697f01cf6f23c504c35e10e3ebcab76676972d222938517e949f`.
 
 بعد از پایان، LuCI را با **HTTPS** در مسیر **Services → MITM Domain Fronting** باز کنید.
 

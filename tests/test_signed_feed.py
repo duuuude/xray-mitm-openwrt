@@ -18,7 +18,7 @@ PUBLIC_KEY = ROOT / "keys/xray-mitm-feed-v1.pem"
 VERSION_CHECK = ROOT / "scripts/check-release-version.sh"
 RELEASE_NOTES = ROOT / "scripts/release-notes.sh"
 EXPECTED_KEY_SHA256 = "3e0dc07ffef69d1512500b6add486381d8c261a8ec3fcce54fa403b35320df8a"
-EXPECTED_INSTALLER_SHA256 = "1dd25456a33ebfe21e780519a3a901ae09e54668cbde4493a96cfb3185ef4b63"
+EXPECTED_INSTALLER_SHA256 = "48787b593b27697f01cf6f23c504c35e10e3ebcab76676972d222938517e949f"
 PACKAGE_VERSION = next(
     line.split(":=", 1)[1].strip()
     for line in (ROOT / "xray-mitm/Makefile").read_text(encoding="utf-8").splitlines()
@@ -199,8 +199,8 @@ class SignedFeedTests(unittest.TestCase):
         self.assertIn("usign -F -p", text)
         self.assertIn("OPKG_KEY_FINGERPRINT", text)
         self.assertIn('"${#OPKG_KEY_FINGERPRINT}" -eq 16', text)
-        self.assertIn('"$APK_BIN" add xray-mitm luci-app-xray-mitm', text)
-        self.assertIn('"$APK_BIN" upgrade xray-mitm luci-app-xray-mitm', text)
+        self.assertIn('scoped_apk add xray-mitm luci-app-xray-mitm', text)
+        self.assertIn('scoped_apk upgrade xray-mitm luci-app-xray-mitm', text)
         self.assertIn('"$OPKG_BIN" install xray-mitm luci-app-xray-mitm', text)
         self.assertIn('"$OPKG_BIN" upgrade xray-mitm luci-app-xray-mitm', text)
         self.assertIn("OPKG_FEED_NAME='xray_mitm'", text)
