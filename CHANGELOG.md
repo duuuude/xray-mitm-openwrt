@@ -7,6 +7,8 @@ versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [0.4.7] - 2026-12-20
+
 ### Fixed
 
 - Keep the installer checksum command intact across PowerShell, macOS and
@@ -14,6 +16,12 @@ versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - Limit APK installation to the signed project feed and, when needed,
   configured official base, packages and LuCI feeds for the current release
   and architecture. Unrelated feed failures no longer block installation.
+
+### Compatibility
+
+- This release targets OpenWrt 25.12 with APK. Use the v0.4.7 installer and
+  its matching SHA-256. Required downloads and signature checks must succeed.
+  The command tests used simulated routers. No live hardware test was run.
 
 ## [0.4.6] - 2026-10-07
 
