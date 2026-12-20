@@ -19,8 +19,8 @@ versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Compatibility
 
-- This release targets OpenWrt 25.12 with APK. Use the v0.4.7 installer and
-  its matching SHA-256. Required downloads and signature checks must succeed.
+- This release targets OpenWrt 25.12 with APK. Follow the versioned command
+  in the README and verify the checksum before running the installer.
   The command tests used simulated routers. No live hardware test was run.
 
 ## [0.4.6] - 2026-10-07
@@ -248,7 +248,8 @@ versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - LuCI service, certificate lifecycle, health-check, and optional PassWall2 controls.
 - English and Persian installation and operating instructions.
 
-[Unreleased]: https://github.com/duuuude/xray-mitm-openwrt/compare/v0.4.6...HEAD
+[Unreleased]: https://github.com/duuuude/xray-mitm-openwrt/compare/v0.4.7...HEAD
+[0.4.7]: https://github.com/duuuude/xray-mitm-openwrt/compare/v0.4.6...v0.4.7
 [0.4.6]: https://github.com/duuuude/xray-mitm-openwrt/compare/v0.4.5...v0.4.6
 [0.4.5]: https://github.com/duuuude/xray-mitm-openwrt/compare/v0.4.4...v0.4.5
 [0.4.4]: https://github.com/duuuude/xray-mitm-openwrt/compare/v0.4.3...v0.4.4

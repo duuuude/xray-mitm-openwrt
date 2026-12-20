@@ -647,12 +647,10 @@ matrix or clearly label manual inputs as unsupported experiments.
 
 ## Priority order and PR discipline
 
-The audited main is `20ca07b44e2afbf49d3c27e0927b543a545a239d`. Published
-v0.4.5 remains pinned to its separately verified release commit. No product
-implementation or release publication is authorized by this reconciliation. The local
-lab helper's immutable `c5fb835…` pin is separate from the production publisher;
-do not silently update it to follow main. This audit did not inspect the live
-router or temporary feed and makes no new health or cleanup claim.
+The audit baseline above includes PR #102. The latest verified public
+installer at this milestone is v0.4.6. Keep the lab helper’s historical
+signing pin separate from production publication. This audit makes no new
+router health or cleanup claim.
 
 Use one coherent candidate, applicable offline/CI gates and independent
 review-v2. Request explicit owner squash-merge approval only after those gates
@@ -664,7 +662,7 @@ new metadata candidate requiring its own independent review and applicable CI.
 
 | Priority | Next action / initiative | Type | Reason |
 | --- | --- | --- | --- |
-| 1 | Prepare v0.4.6 metadata and qualify this exact preparation candidate; stop before separately owner-approved merge/signing/publication. | Owner-selected release preparation | Task D and registered-role routing are complete; dated release metadata and meaningful milestone reconciliation are the remaining preparation work. |
+| 1 | Qualify v0.4.7 release metadata, the exact main build and the published installer. | Owner-selected release | PR #102 fixed the one-command installer. Keep the guides pinned to the verified release until the new asset passes verification. |
 | 2 | Select any later unresolved product/manual-qualification item only with a scoped assignment; native 24.10/IPK and public distribution require their own evidence. | Proposed later work | Package builds and installer trust groundwork do not establish native runtime, hardware behavior or installed-package rollback. |
 
 ## Completed Stage 3 qualification record — merged PR #41
