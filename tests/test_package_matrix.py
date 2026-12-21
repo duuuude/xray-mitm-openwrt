@@ -70,18 +70,20 @@ class PackageMatrixTests(unittest.TestCase):
         self.assertRegex(workflow, r"(?ms)^  pull_request:\n    paths:\n")
         self.assertRegex(
             workflow,
-            r"(?ms)^  push:\n    branches:\n(?:      - .+\n)+    paths:\n",
+            r"(?m)^  push:\n    branches:\n      - main\n    paths:\n",
         )
         for path in (
             ".github/workflows/build.yml",
             "ci/**",
             "install.sh",
             "luci-app-xray-mitm/**",
-            "scripts/**",
-            "tests/**",
+            "scripts/verify-promotion-artifact.sh",
+            "tests/test_promotion_artifact.py",
             "xray-mitm/**",
         ):
             self.assertIn(f'      - "{path}"', workflow)
+        self.assertNotIn('      - "scripts/**"', workflow)
+        self.assertNotIn('      - "tests/**"', workflow)
         self.assertNotIn('      - "docs/**"', workflow)
         self.assertNotIn('      - "docs/ai/MASTER_PLAN.md"', workflow)
 
@@ -170,6 +172,14 @@ class PackageMatrixTests(unittest.TestCase):
                 paths_section = block.split("    paths:\n", 1)[1]
                 for path in required_paths:
                     self.assertIn(f'      - "{path}"', paths_section)
+
+    def test_pr_concurrency_is_isolated_by_workflow_and_pr(self) -> None:
+        evidence = PR_EVIDENCE_WORKFLOW.read_text()
+        portability = (ROOT / ".github/workflows/installer-portability.yml").read_text()
+        self.assertIn("group: pr-evidence-${{ github.event.pull_request.number }}", evidence)
+        self.assertIn("group: installer-portability-${{ github.event.pull_request.number || github.run_id }}", portability)
+        for workflow in (evidence, portability):
+            self.assertIn("cancel-in-progress: true", workflow)
 
     def test_universal_evidence_workflow_is_lightweight_and_candidate_bound(self) -> None:
         workflow = PR_EVIDENCE_WORKFLOW.read_text(encoding="utf-8")

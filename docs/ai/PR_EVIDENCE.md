@@ -62,7 +62,16 @@ readiness. The Lead must separately verify applicable exact-head SDK workflows,
 independent review and required manual evidence before requesting owner merge
 approval. No controller or GitHub protection setting is introduced here.
 
-Roadmap-only changes no longer schedule APK SDK compilation on PR or main push.
+PR validation and installer portability cancel superseded runs in separate
+groups per PR. Manual portability runs have independent groups. A cancelled
+run supplies no passing evidence. Check the latest candidate before merging.
+
+APK compilation follows package trees, the installer itself, CI, and explicit
+build, evidence and promotion helpers and their relevant tests. A guide plus
+installer-test change still gets PR validation and cross-platform checks, but
+does not require a PR SDK build. A mixed change touching a package still does.
+When adding a build input, update both trigger lists, the release validator
+and scheduling tests together. The IPK schedule is unchanged.
 Main `CHANGELOG.md` changes still schedule APK builds, as do package/version
 inputs. A future release-preparation main commit must have a successful
 **push/main build at that exact SHA** before it is tagged. The publisher still

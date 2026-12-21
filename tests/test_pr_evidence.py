@@ -251,9 +251,36 @@ class PrEvidenceTests(unittest.TestCase):
         self.assertEqual(self.create().returncode, 0)
         self.assertEqual(self.verify_source().returncode, 0)
 
+    def test_guide_tests_skip_sdk_but_mixed_package_changes_build(self) -> None:
+        for name in ("README.md", "tests/test_installer.py", "tests/check_published_installer.py"):
+            path = self.repo / name
+            path.parent.mkdir(exist_ok=True)
+            path.write_text("fixture\n")
+        for mixed in (False, True):
+            if mixed:
+                package = self.repo / "luci-app-xray-mitm"
+                package.mkdir()
+                (package / "Makefile").write_text("fixture\n")
+            self.git("add", ".")
+            self.git("commit", "-m", "mixed" if mixed else "guide")
+            self.candidate_sha = self.git("rev-parse", "HEAD")
+            for event in ("push", "pull_request"):
+                with self.subTest(mixed=mixed, event=event), patch.dict(self.env, {"GITHUB_EVENT_NAME": event}):
+                    result = self.create()
+                    self.assertEqual(result.returncode, 0, result.stderr)
+                    gates = json.loads(self.evidence.read_text())["package_gates"]
+                    self.assertEqual([gate["status"] for gate in gates],
+                                     ["required" if mixed else "not_required"] * 2)
+
     def test_package_gates_follow_actual_workflow_filters_and_reject_unknown_syntax(self) -> None:
-        for path, expected in (("scripts/example.sh", ["required", "not_required"]),
-                               ("tests/example.py", ["required", "not_required"]),
+        for path, expected in (("scripts/coordination-state.py", ["not_required", "not_required"]),
+                               ("tests/test_installer.py", ["not_required", "not_required"]),
+                               ("tests/test_installer_powershell.py", ["not_required", "not_required"]),
+                               ("tests/check_published_installer.py", ["not_required", "not_required"]),
+                               ("scripts/verify-promotion-artifact.sh", ["required", "not_required"]),
+                               ("install.sh", ["required", "not_required"]),
+                               ("scripts/check-pr.sh", ["required", "required"]),
+                               ("tests/test_package_matrix.py", ["required", "required"]),
                                ("xray-mitm/Makefile", ["required", "required"]),
                                (".github/workflows/build.yml", ["required", "not_required"]),
                                ("docs/ai/MASTER_PLAN.md", ["not_required", "not_required"])):
