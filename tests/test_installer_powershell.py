@@ -56,21 +56,28 @@ def simulate_router(payload):
     command = payload.replace(PUBLISHED_SHA256, hashlib.sha256(fixture).hexdigest())
     stubs = """
 export PATH=/usr/bin:/bin:$PATH
-wget() { printf partial > install.sh; return 4; }
 curl() {
+    echo curl
+    test "${!#}" = "$EXPECTED_URL" || return 1
+    if test "$MODE" = timeout; then printf partial > install.sh; return 28; fi
+    printf 'fixture only' > install.sh
+}
+wget() {
+    echo wget
     test ! -e install.sh && test "${!#}" = "$EXPECTED_URL" || return 1
     printf 'fixture only' > install.sh
-    echo curl
 }
 sh() { test "$1" = install.sh && echo verified; }
 """
     with tempfile.TemporaryDirectory() as tmp:
-        result = subprocess.run(
-            [str(shell), "--noprofile", "--norc", "-c", stubs + command],
-            env=dict(os.environ, EXPECTED_URL=PUBLISHED_URL),
-            cwd=tmp, check=True, capture_output=True, text=True, timeout=15,
-        )
-        assert result.stdout.splitlines() == ["curl", "verified"], result.stdout
+        for mode, expected in (("success", ["curl", "verified"]),
+                               ("timeout", ["curl", "wget", "verified"])):
+            result = subprocess.run(
+                [str(shell), "--noprofile", "--norc", "-c", stubs + command],
+                env=dict(os.environ, EXPECTED_URL=PUBLISHED_URL, MODE=mode),
+                cwd=tmp, check=True, capture_output=True, text=True, timeout=15,
+            )
+            assert result.stdout.splitlines() == expected, result.stdout
 
 
 if __name__ == "__main__":
