@@ -9,9 +9,9 @@ PUBLISHED_SHA256 = "48787b593b27697f01cf6f23c504c35e10e3ebcab76676972d222938517e
 
 
 def download_clause(url):
-    return (f"u={url}; (" "{ wget -T 30 -O install.sh $u || { rm -f install.sh && "
-            "curl -q -fsSL --proto =https --proto-redir =https --max-time 90 "
-            "-o install.sh $u; }; } &&")
+    return (f"u={url}; ({{ curl -q -fsSL --proto =https --proto-redir =https "
+            "--max-time 90 -o install.sh $u || { rm -f install.sh && "
+            "wget -T 30 -O install.sh $u; }; } &&")
 
 
 def check(url, data):

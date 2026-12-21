@@ -38,24 +38,24 @@ The same command is used for a first installation and later updates. Replace `19
 
 These commands verify the v0.4.7 installer. It uses the signed project feed and checks official OpenWrt feeds only when needed for dependencies. If the checksum fails, stop and check the published command. Never skip verification.
 
-If `wget` fails, the router discards the partial download and tries the same URL with `curl` if installed. Both downloads require the same SHA-256 check.
+The router tries `curl` first. If it is unavailable or the download fails, the router removes any partial file and tries `wget` with the same URL. A checksum mismatch stops installation immediately.
 
 **macOS / Linux (Terminal)**
 
 ```sh
-ssh root@192.168.1.1 '(d=$(mktemp -d /tmp/xray-bootstrap.XXXXXX) || exit 1; cd $d || exit 1; u=https://github.com/duuuude/xray-mitm-openwrt/releases/download/v0.4.7/install.sh; ({ wget -T 30 -O install.sh $u || { rm -f install.sh && curl -q -fsSL --proto =https --proto-redir =https --max-time 90 -o install.sh $u; }; } && { test x$(sha256sum install.sh | cut -c1-64) = x48787b593b27697f01cf6f23c504c35e10e3ebcab76676972d222938517e949f || { echo Installer checksum mismatch >&2; exit 1; }; } && sh install.sh); rc=$?; rm -f install.sh; cd /; rmdir $d; exit $rc)'
+ssh root@192.168.1.1 '(d=$(mktemp -d /tmp/xray-bootstrap.XXXXXX) || exit 1; cd $d || exit 1; u=https://github.com/duuuude/xray-mitm-openwrt/releases/download/v0.4.7/install.sh; ({ curl -q -fsSL --proto =https --proto-redir =https --max-time 90 -o install.sh $u || { rm -f install.sh && wget -T 30 -O install.sh $u; }; } && { test x$(sha256sum install.sh | cut -c1-64) = x48787b593b27697f01cf6f23c504c35e10e3ebcab76676972d222938517e949f || { echo Installer checksum mismatch >&2; exit 1; }; } && sh install.sh); rc=$?; rm -f install.sh; cd /; rmdir $d; exit $rc)'
 ```
 
 **Windows (PowerShell)**
 
 ```powershell
-ssh.exe root@192.168.1.1 '(d=$(mktemp -d /tmp/xray-bootstrap.XXXXXX) || exit 1; cd $d || exit 1; u=https://github.com/duuuude/xray-mitm-openwrt/releases/download/v0.4.7/install.sh; ({ wget -T 30 -O install.sh $u || { rm -f install.sh && curl -q -fsSL --proto =https --proto-redir =https --max-time 90 -o install.sh $u; }; } && { test x$(sha256sum install.sh | cut -c1-64) = x48787b593b27697f01cf6f23c504c35e10e3ebcab76676972d222938517e949f || { echo Installer checksum mismatch >&2; exit 1; }; } && sh install.sh); rc=$?; rm -f install.sh; cd /; rmdir $d; exit $rc)'
+ssh.exe root@192.168.1.1 '(d=$(mktemp -d /tmp/xray-bootstrap.XXXXXX) || exit 1; cd $d || exit 1; u=https://github.com/duuuude/xray-mitm-openwrt/releases/download/v0.4.7/install.sh; ({ curl -q -fsSL --proto =https --proto-redir =https --max-time 90 -o install.sh $u || { rm -f install.sh && wget -T 30 -O install.sh $u; }; } && { test x$(sha256sum install.sh | cut -c1-64) = x48787b593b27697f01cf6f23c504c35e10e3ebcab76676972d222938517e949f || { echo Installer checksum mismatch >&2; exit 1; }; } && sh install.sh); rc=$?; rm -f install.sh; cd /; rmdir $d; exit $rc)'
 ```
 
 **ROUTER** if you are already connected through SSH:
 
 ```sh
-(d=$(mktemp -d /tmp/xray-bootstrap.XXXXXX) || exit 1; cd $d || exit 1; u=https://github.com/duuuude/xray-mitm-openwrt/releases/download/v0.4.7/install.sh; ({ wget -T 30 -O install.sh $u || { rm -f install.sh && curl -q -fsSL --proto =https --proto-redir =https --max-time 90 -o install.sh $u; }; } && { test x$(sha256sum install.sh | cut -c1-64) = x48787b593b27697f01cf6f23c504c35e10e3ebcab76676972d222938517e949f || { echo Installer checksum mismatch >&2; exit 1; }; } && sh install.sh); rc=$?; rm -f install.sh; cd /; rmdir $d; exit $rc)
+(d=$(mktemp -d /tmp/xray-bootstrap.XXXXXX) || exit 1; cd $d || exit 1; u=https://github.com/duuuude/xray-mitm-openwrt/releases/download/v0.4.7/install.sh; ({ curl -q -fsSL --proto =https --proto-redir =https --max-time 90 -o install.sh $u || { rm -f install.sh && wget -T 30 -O install.sh $u; }; } && { test x$(sha256sum install.sh | cut -c1-64) = x48787b593b27697f01cf6f23c504c35e10e3ebcab76676972d222938517e949f || { echo Installer checksum mismatch >&2; exit 1; }; } && sh install.sh); rc=$?; rm -f install.sh; cd /; rmdir $d; exit $rc)
 ```
 
 The installer detects the OpenWrt release and package manager, verifies the installer checksum and signed feed, creates a protected backup, and updates only the project packages. It keeps the three newest project backups and leaves unrelated files in the backup directory untouched. It does not install PassWall2, create a certificate, start MITM, or change routing.
