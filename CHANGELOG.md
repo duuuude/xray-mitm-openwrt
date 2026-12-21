@@ -7,6 +7,11 @@ versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Fixed
+
+- Retry the installer download with curl when wget fails on the router.
+  Discard partial downloads and verify the same pinned checksum before execution.
+
 ## [0.4.7] - 2026-12-20
 
 ### Fixed

@@ -8,6 +8,12 @@ PUBLISHED_URL = "https://github.com/duuuude/xray-mitm-openwrt/releases/download/
 PUBLISHED_SHA256 = "48787b593b27697f01cf6f23c504c35e10e3ebcab76676972d222938517e949f"
 
 
+def download_clause(url):
+    return (f"u={url}; (" "{ wget -T 30 -O install.sh $u || { rm -f install.sh && "
+            "curl -q -fsSL --proto =https --proto-redir =https --max-time 90 "
+            "-o install.sh $u; }; } &&")
+
+
 def check(url, data):
     if url != PUBLISHED_URL or hashlib.sha256(data).hexdigest() != PUBLISHED_SHA256:
         raise ValueError("Published installer URL or SHA-256 differs from the release pin")
@@ -15,7 +21,7 @@ def check(url, data):
         commands = [line for line in (ROOT / name).read_text(encoding="utf-8").splitlines()
                     if line.startswith(("ssh ", "ssh.exe ", "(d=$(mktemp"))]
         if len(commands) != 3 or any(
-            f"wget -O install.sh {url} &&" not in line
+            download_clause(url) not in line
             or f" = x{PUBLISHED_SHA256} ||" not in line for line in commands
         ):
             raise ValueError(f"{name} does not match the published installer")

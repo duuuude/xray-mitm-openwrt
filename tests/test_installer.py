@@ -509,22 +509,56 @@ class InstallerTests(unittest.TestCase):
                 assert sys.argv[1:] == ["root@192.168.1.1", os.environ["EXPECTED_REMOTE"]]
                 os.execv("/bin/sh", ["sh", "-c", sys.argv[2]])
             """)
-        self.write_fake("wget", """
+        log = self.root / "downloads"
+        log.write_text("")
+        downloader = """
             import os, sys, shutil
             from pathlib import Path
-            assert sys.argv[1:] == ["-O", "install.sh", os.environ["PUBLISHED_URL"]]
-            if os.environ["FAILURE"] == "download":
-                raise SystemExit(4)
-            if os.environ["FAILURE"] == "corrupt":
-                Path("install.sh").write_text("touch $MARKER")
+            tool = Path(sys.argv[0]).name
+            failure = os.environ["FAILURE"]
+            with open(os.environ["DOWNLOAD_LOG"], "a") as calls:
+                print(tool, file=calls)
+            target = Path("install.sh")
+            url = os.environ["PUBLISHED_URL"]
+            if tool == "wget":
+                assert sys.argv[1:] == ["-T", "30", "-O", "install.sh", url]
+                if failure in ("timeout", "download", "bad_curl", "no_curl"):
+                    target.write_text("touch $MARKER")
+                    raise SystemExit(4)
             else:
-                shutil.copyfile(os.environ["SCRIPT"], "install.sh")
-        """)
-        env = {"PUBLISHED_URL": PUBLISHED_URL, "SCRIPT": str(INSTALLER), "EXPECTED_REMOTE": remote, "FAILURE": failure,
+                assert sys.argv[1:] == ["-q", "-fsSL", "--proto", "=https",
+                                        "--proto-redir", "=https", "--max-time",
+                                        "90", "-o", "install.sh", url]
+                assert not target.exists()
+                if failure == "no_curl":
+                    raise SystemExit(127)
+                if failure == "download":
+                    shutil.copyfile(os.environ["SCRIPT"], target)
+                    raise SystemExit(28)
+            if failure in ("corrupt", "bad_curl"):
+                target.write_text("touch $MARKER")
+            else:
+                shutil.copyfile(os.environ["SCRIPT"], target)
+        """
+        for tool in ("wget", "curl"):
+            self.write_fake(tool, downloader)
+        env = {"DOWNLOAD_LOG": str(log), "PUBLISHED_URL": PUBLISHED_URL, "SCRIPT": str(INSTALLER), "EXPECTED_REMOTE": remote, "FAILURE": failure,
                "MARKER": str(self.root / "executed")}
         if failure == "installer":
             env["FAKE_UID"] = "1"
-        return self.run_installer(command=[shell, "-c", lines[int(windows)]], extra_env=env)
+        result = self.run_installer(command=[shell, "-c", lines[int(windows)]], extra_env=env)
+        expected = ["wget", "curl"] if failure in ("timeout", "download", "bad_curl", "no_curl") else ["wget"]
+        self.assertEqual(log.read_text().splitlines(), expected, result.stderr)
+        return result
+
+    def test_readme_curl_after_wget_timeout(self):
+        for shell in ("sh", "bash", "zsh", "dash"):
+            if shutil.which(shell):
+                with self.subTest(shell=shell):
+                    result = self.bootstrap(shell, failure="timeout")
+                    self.assertEqual(result.returncode, 0, result.stderr)
+                    self.assertIn("Authenticated installation/update complete.", result.stdout)
+                    self.assertFalse((self.root / "executed").exists())
 
     def test_readme_bootstrap_posix_shells(self):
         for shell in ("sh", "bash", "zsh", "dash"):
@@ -540,7 +574,8 @@ class InstallerTests(unittest.TestCase):
         self.assertEqual(result.returncode, 0, result.stderr)
 
     def test_readme_bootstrap_fails_closed(self):
-        for failure, message in (("download", ""), ("corrupt", "checksum mismatch"),
+        for failure, message in (("download", ""), ("no_curl", ""),
+                                 ("bad_curl", "checksum mismatch"), ("corrupt", "checksum mismatch"),
                                  ("installer", "Run this installer as root")):
             with self.subTest(failure=failure):
                 result = self.bootstrap(failure=failure)
