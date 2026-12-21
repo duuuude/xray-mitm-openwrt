@@ -1,10 +1,14 @@
 """Verify the README's native argument boundary without ever launching SSH."""
+import hashlib
 import os
 from pathlib import Path
 import shutil
 import subprocess
 import sys
+import tempfile
 import unittest
+
+from check_published_installer import PUBLISHED_SHA256, PUBLISHED_URL
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -42,7 +46,37 @@ class PowerShellBootstrap(unittest.TestCase):
                 )
 
 
+def simulate_router(payload):
+    # The native probe receives exactly what SSH would forward. Git Bash
+    # provides a POSIX shell on Windows. No downloads or installer execution.
+    shell = (Path(os.environ["ProgramFiles"]) / "Git/bin/bash.exe"
+             if os.name == "nt" else Path("/bin/bash"))
+    fixture = b"fixture only"
+    assert payload.count(PUBLISHED_SHA256) == 1
+    command = payload.replace(PUBLISHED_SHA256, hashlib.sha256(fixture).hexdigest())
+    stubs = """
+export PATH=/usr/bin:/bin:$PATH
+wget() { printf partial > install.sh; return 4; }
+curl() {
+    test ! -e install.sh && test "${!#}" = "$EXPECTED_URL" || return 1
+    printf 'fixture only' > install.sh
+    echo curl
+}
+sh() { test "$1" = install.sh && echo verified; }
+"""
+    with tempfile.TemporaryDirectory() as tmp:
+        result = subprocess.run(
+            [str(shell), "--noprofile", "--norc", "-c", stubs + command],
+            env=dict(os.environ, EXPECTED_URL=PUBLISHED_URL),
+            cwd=tmp, check=True, capture_output=True, text=True, timeout=15,
+        )
+        assert result.stdout.splitlines() == ["curl", "verified"], result.stdout
+
+
 if __name__ == "__main__":
     if sys.argv[1:2] == ["--probe"]:
-        sys.exit(0 if sys.argv[2:] == ["root@192.168.1.1", os.environ["EXPECTED_PAYLOAD"]] else 1)
+        if sys.argv[2:] != ["root@192.168.1.1", os.environ["EXPECTED_PAYLOAD"]]:
+            sys.exit(1)
+        simulate_router(sys.argv[3])
+        sys.exit(0)
     unittest.main()

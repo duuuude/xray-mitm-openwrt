@@ -9,7 +9,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from check_published_installer import PUBLISHED_SHA256, PUBLISHED_URL, check
+from check_published_installer import PUBLISHED_SHA256, PUBLISHED_URL, check, download_clause
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -175,7 +175,7 @@ class SignedFeedTests(unittest.TestCase):
                         if line.startswith(("ssh ", "ssh.exe ", "(d=$(mktemp"))]
             self.assertEqual(len(commands), 3)
             for command in commands:
-                self.assertIn(f"wget -O install.sh {PUBLISHED_URL} &&", command)
+                self.assertIn(download_clause(PUBLISHED_URL), command)
                 self.assertIn(f" = x{PUBLISHED_SHA256} ||", command)
             self.assertEqual(text.count(PUBLISHED_SHA256), 4)
         self.assertIn("sha256sum -c INSTALLER_SHA256", workflow)
