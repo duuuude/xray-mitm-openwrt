@@ -12,9 +12,9 @@ or similarly low-risk change. A GitHub issue is not automatically an approved
 implementation task.
 
 The Development Lead remains the single routing layer and normal implementer.
-PR Reviewer remains independent and must review the exact candidate after each
-correction. Router & Release Validation remains an independent, conditional
-real-system gate. Development Lead never self-approves its implementation.
+A fresh independent reviewer must review the exact candidate after each
+correction. Only the registered operator may perform authorized device and
+release validation. Development Lead never self-approves its implementation.
 The owner still approves every merge, release/tag, protected signing-material
 operation, live-router mutation, destructive or ambiguous cleanup, material
 scope or product/security/support-policy change, significant security or
@@ -95,10 +95,10 @@ credential-bearing logs out of model context and committed evidence.
 and conditional manual gates are complete; it requests an owner merge decision
 and never merges. `OWNER_DECISION_REQUIRED` names the exact gated action.
 `BLOCKED` names missing evidence or an unsafe condition. `FAILED` and
-`CANCELLED` are terminal and must not trigger endless retries. The manual
-three-Work workflow remains the supported operating mode after Stage 8
-qualification. Any different default requires a separate owner-approved
-decision backed by new qualification evidence.
+`CANCELLED` are terminal and must not trigger endless retries. Use the
+human-directed [one main chat workflow](WORKFLOW.md). Stage 8 qualification
+does not authorize an unattended controller. That requires a separate
+owner decision backed by new qualification evidence.
 
 Current vendor documentation must be rechecked during Stage 3 and Stage 6:
 

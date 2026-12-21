@@ -8,6 +8,19 @@ Read this file before inspecting, editing, testing, staging, or proposing change
 
 ## 0. Code-first execution preference
 
+Use one main chat, Development Lead — Owner Console, for owner requests,
+decisions and results. Answer status directly without starting extra work.
+Use temporary offline agents only when isolation or parallel work helps.
+Verify their results. Ordinary helpers need no formal handoff.
+
+Every PR candidate needs a fresh independent reviewer alongside CI. Exclude
+the author, contributors, Lead and operator. Follow the schema 2 assignment
+check in [COORDINATION.md](docs/ai/COORDINATION.md) before sending the review.
+Only Lead and the separate `router_validation` operator have permanent roles.
+Only the verified operator handles authorized device, LuCI and release validation.
+Never contact the router from Lead. Keep approvals scoped and avoid repeated
+requests for the same authorized work. See [WORKFLOW.md](docs/ai/WORKFLOW.md).
+
 - For repeatable, objective work, prefer an existing tested script, CI check, API, or structured tool result over repeated agent interpretation. Turn a recurring manual check into a small, tested deterministic helper when that is simpler to maintain.
 - Batch related status reads and use actual events or required checkpoints. Where scheduling supports it, wake the agent only for changes, failures, completion, or owner action; stay quiet when state is unchanged.
 - Reserve model work for ambiguous evidence, independent review, diagnosis, design decisions, and concise communication. A script may gather or validate evidence but must not invent a recommendation or silently clear a gate.
@@ -431,8 +444,8 @@ describing its result.
 If a delegated Reviewer or Router Validation turn fails because of an account
 usage limit, keep its gate `PENDING`; that failure is not a review result or a
 missing report. Record the exact task ID, turn ID, candidate, and reported reset
-time in the resume checkpoint. Arrange one bounded follow-up at or after the
-reset when scheduling is available. On that follow-up, refresh the exact task
+time in the resume checkpoint. Use one bounded follow-up at or after the
+reset. Schedule only when requested. On that follow-up, refresh the exact task
 and extract current-turn status using the tool-specific rules above. Do not
 message while the extracted status is `inProgress`. If it is `completed`, inspect
 the full final report. Send at most one self-contained continuation to the same
@@ -445,14 +458,19 @@ task to bypass the limit, duplicate an active request, or ask the owner to relay
 the report. If automatic follow-up cannot be scheduled or verified, tell the
 owner that it remains pending and what action is needed.
 
-Before relying on a handoff, verify the complete report from its durable local
+For formal review-v2 handoffs use `verify-review`, `render-review --include-analysis`,
+`complete-review`, `receipt-review` and `verify-review-receipt` per HANDOFF.md.
+The v1 read and ACK commands below apply only to generic-v1 and preserved
+legacy contracts. Apply the identity, safety and reconciliation checks to both.
+
+Before relying on a v1 handoff, verify the complete report from its durable local
 artifact with `scripts/work-report-handoff.py read`. Every handoff request must
 provide the exact canonical repository root, source task ID, destination Lead
 task ID, and unique report ID. The source writes the immutable, git-ignored
-artifact before attempting any native task notification. A Reviewer or
-Validation Work may write only this local coordination artifact; it remains
-read-only for tracked files, branches, GitHub, router, browser, signing, and
-release state. Development Lead must match the receipt's source, destination,
+artifact before attempting any native task notification. Report delivery
+permits only private coordination writes. Any live validation requires
+separate explicit scope for the registered operator. Development Lead must
+match the receipt's source, destination,
 report ID, candidate SHA when relevant, and content hash before relying on the
 report. A task status, summary, final answer, native send receipt, or GitHub
 review alone does not prove report delivery.
@@ -560,16 +578,14 @@ read current main
 → test
 → inspect diff
 → normal feature-branch push if qualified
-→ open one PR and run CI
-→ independent review of the exact candidate
+→ open one PR and start CI and independent review in parallel
 → router/browser test if required
 → owner approval to merge
 → merge only after approval
 → remove worktree only when clean and unambiguous
 ```
 
-Independent review may occur before or after PR creation, but both review and
-CI must apply to the current candidate before the owner merge decision. A
+Both review and CI must apply to the current candidate before the owner merge decision. A
 changed candidate requires fresh applicable validation and independent review.
 Creating a normal PR or running CI is not itself an owner merge approval.
 
