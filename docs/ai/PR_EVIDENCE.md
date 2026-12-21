@@ -65,6 +65,10 @@ approval. No controller or GitHub protection setting is introduced here.
 PR validation and installer portability cancel superseded runs in separate
 groups per PR. Manual portability runs have independent groups. A cancelled
 run supplies no passing evidence. Check the latest candidate before merging.
+Editing only `.github/workflows/installer-portability.yml` still triggers
+focused installer tests and workflow security review. That CI file alone
+does not require OpenWrt integration. Changing `install.sh` in the same
+diff still requires integration.
 
 APK compilation follows package trees, the installer itself, CI, and explicit
 build, evidence and promotion helpers and their relevant tests. A guide plus
