@@ -135,8 +135,19 @@ APK_BUILD_TRIGGER_PATHS = (
     "ci/**",
     "install.sh",
     "luci-app-xray-mitm/**",
-    "scripts/**",
-    "tests/**",
+    "scripts/check-pr.sh",
+    "scripts/pr-evidence.py",
+    "scripts/validate-release.sh",
+    "scripts/verify-github-remote.sh",
+    "scripts/verify-promotion-artifact.sh",
+    "scripts/sign-apk-index.sh",
+    "scripts/router-dns-fallback.sh",
+    "scripts/router-dns-fallback/**",
+    "tests/test_check_pr.py",
+    "tests/test_package_matrix.py",
+    "tests/test_pr_evidence.py",
+    "tests/test_promotion_artifact.py",
+    "tests/test_router_dns_fallback.py",
     "xray-mitm/**",
 )
 
@@ -417,15 +428,19 @@ def check_workflow(root: Path, errors: list[str]) -> None:
     if not re.search(r"(?ms)^  pull_request:\n    paths:\n", text):
         errors.append(f"{relative} must path-filter its pull_request trigger")
     if not re.search(
-        r"(?ms)^  push:\n    branches:\n(?:      - .+\n)+    paths:\n", text
+        r"(?m)^  push:\n    branches:\n      - main\n    paths:\n", text
     ):
         errors.append(f"{relative} must path-filter its push trigger")
-    for path in APK_BUILD_TRIGGER_PATHS:
-        if f'      - "{path}"' not in text:
-            errors.append(f"{relative} is missing package-build path filter {path}")
-    if '      - "docs/ai/MASTER_PLAN.md"' in text:
-        errors.append(f"{relative} must not build packages for roadmap-only changes")
     push_trigger = text.split("  push:\n", 1)[-1].split("  pull_request:\n", 1)[0]
+    pr_trigger = text.split("  pull_request:\n", 1)[-1].split("  workflow_dispatch:\n", 1)[0]
+    for event, trigger in (("push", push_trigger), ("pull_request", pr_trigger)):
+        paths = trigger.partition("    paths:\n")[2].splitlines()
+        for path in APK_BUILD_TRIGGER_PATHS:
+            if f'      - "{path}"' not in paths:
+                errors.append(f"{relative} {event} is missing package-build path filter {path}")
+        for path in ("docs/ai/MASTER_PLAN.md", "scripts/**", "tests/**"):
+            if f'      - "{path}"' in paths:
+                errors.append(f"{relative} {event} has unnecessary package-build path filter {path}")
     if '      - "CHANGELOG.md"' not in push_trigger:
         errors.append(f"{relative} must build exact main release-preparation commits")
     for required in (

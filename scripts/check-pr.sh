@@ -138,6 +138,11 @@ classify_path() {
 			;;
 	esac
 	case "$path" in
+		.github/workflows/installer-portability.yml)
+			# Exercise installer tests for CI edits. Only actual installer
+			# paths in the diff should set the installer integration gate.
+			focus_installer=1
+			;;
 		install.sh|*installer*|tests/test_installer.py)
 			installer=1
 			focus_installer=1

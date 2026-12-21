@@ -103,6 +103,25 @@ class CheckPrTests(unittest.TestCase):
         self.assertIn("Categories: repository-config", result.stdout)
         self.assertIn("CHECK_PR_RESULT=READY_FOR_REVIEW", result.stdout)
 
+    def test_portability_workflow_is_ci_but_mixed_installer_still_needs_openwrt(self) -> None:
+        self.commit_file("tests/test_installer.py", "print('fixture installer test')\n")
+        self.base = self.git("rev-parse", "HEAD")
+        self.commit_file(".github/workflows/installer-portability.yml", "name: fixture\n")
+        evidence = self.root / "pr-evidence.json"
+        for mixed in (False, True):
+            with self.subTest(mixed=mixed):
+                if mixed:
+                    self.commit_file("install.sh", "#!/bin/sh\nexit 0\n")
+                result = self.run_check(extra_env={"PR_EVIDENCE_PATH": str(evidence)})
+                self.assertIn("Focused installer tests", result.stdout)
+                doc = json.loads(evidence.read_text())
+                self.assertIn("workflow-security", doc["candidate"]["categories"])
+                gates = {g["type"]: g["status"] for g in doc["manual_gates"]}
+                self.assertEqual(gates["signing_security"], "owner_gated")
+                self.assertEqual(gates["openwrt_integration"], "required" if mixed else "not_required")
+                self.assertEqual(doc["result"], "BLOCKED" if mixed else "READY_FOR_REVIEW")
+                self.assertEqual(result.returncode == 0, not mixed, result.stdout)
+
     def test_local_lab_sign_helper_runs_its_focused_suite_and_stays_owner_gated(self) -> None:
         (self.project / "tests").mkdir(parents=True, exist_ok=True)
         (self.project / "tests/test_lab_sign_v045.py").write_text(
