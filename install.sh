@@ -307,6 +307,8 @@ esac
 
 umask 077
 work_dir="$(mktemp -d "${TMPDIR:-/tmp}/xray-mitm-install.XXXXXX")"
+# Rollback is valid only after this invocation has captured its own snapshots.
+feed_state_changed=0
 trap cleanup EXIT
 trap 'exit 129' HUP
 trap 'exit 130' INT

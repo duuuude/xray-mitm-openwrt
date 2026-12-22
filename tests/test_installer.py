@@ -308,6 +308,18 @@ class InstallerTests(unittest.TestCase):
         self.assertIn("Basic -> Routing", result.stdout)
         self.assertNotIn("install the packaged default configuration", result.stdout)
 
+    def test_inherited_rollback_flag_cannot_remove_files_before_snapshot(self) -> None:
+        paths = (self.installed_key, self.repository_file, self.keep_file, self.world_file)
+        for path in paths:
+            path.write_bytes(b"original")
+        result = self.run_installer(key_sha256="0" * 64, extra_env={"feed_state_changed": "1"})
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("SHA-256 mismatch", result.stderr)
+        self.assertEqual(self.apk_calls(), [])
+        for path in paths:
+            self.assertTrue(path.is_file(), path.name)
+            self.assertEqual(path.read_bytes(), b"original")
+
     def test_fingerprint_mismatch_stops_before_system_changes(self) -> None:
         result = self.run_installer(key_sha256="0" * 64)
 

@@ -7,6 +7,7 @@ from pathlib import Path
 import subprocess
 import tempfile
 import unittest
+from unittest.mock import patch
 
 
 INSTALLER = Path(__file__).resolve().parents[1] / "install.sh"
@@ -26,7 +27,11 @@ class FeedKeyDownloadTests(unittest.TestCase):
             (root / "bin").mkdir()
             (root / "tmp").mkdir()
             (root / "install.sh").write_bytes(INSTALLER.read_text(encoding="utf-8").encode())
-            (root / "release").write_bytes(b"DISTRIB_RELEASE='25.12.5'\n")
+            (root / "release").write_bytes(
+                b'[ "$XRAY_MITM_APK_WORLD" = ./world ] || exit 95\n'
+                b'[ "${feed_state_changed:-0}" = 0 ] || exit 96\n'
+                b"DISTRIB_RELEASE='25.12.5'\n"
+            )
             (root / "calls").touch()
 
             def stub(name, code):
@@ -34,8 +39,16 @@ class FeedKeyDownloadTests(unittest.TestCase):
                 path.write_bytes(("#!/bin/sh\nset -eu\n" + code + "\n").encode())
                 path.chmod(0o755)
 
-            for name in ("mktemp", "rm", "awk", "grep", "sha256sum"):
+            for name in ("mktemp", "awk", "grep", "sha256sum"):
                 stub(name, f'PATH="$SYSTEM_PATH" exec {name} "$@"')
+            stub("rm", r"""
+[ "$#" = 2 ] || exit 97
+case "$1:$2" in
+    -f:"$PWD"/tmp/xray-mitm-install.??????/xray-mitm-feed-v1.pem|\
+    -rf:"$PWD"/tmp/xray-mitm-install.??????) PATH="$SYSTEM_PATH" exec rm "$@" ;;
+    *) echo unsafe-cleanup >> calls; exit 98 ;;
+esac
+""")
             stub("id", "echo 0")
             stub("apk", "echo apk >> calls; exit 91")
             stub("mkdir", "echo backup >> calls; exit 77")
@@ -58,9 +71,15 @@ esac
             # the ordinary file utilities through /usr/bin, including sha256sum.
             command = ('export SYSTEM_PATH="/usr/bin:/bin:$PATH" TMPDIR="$PWD/tmp"\n'
                        'export PATH="$PWD/bin"\n. ./install.sh')
+            # Never inherit rollback flags, shell startup hooks or host feed paths.
+            env = {key: os.environ[key] for key in ("PATH", "SystemRoot", "WINDIR", "ComSpec")
+                   if key in os.environ}
             result = subprocess.run(
                 [*shell, "-c", command], cwd=root, timeout=15, text=True, capture_output=True,
-                env=dict(os.environ, XRAY_MITM_OPENWRT_RELEASE_FILE="./release",
+                env=dict(env, XRAY_MITM_OPENWRT_RELEASE_FILE="./release",
+                         XRAY_MITM_APK_KEYS_DIR="./keys", XRAY_MITM_APK_WORLD="./world",
+                         XRAY_MITM_REPOSITORIES_DIR="./repos", XRAY_MITM_KEEP_DIR="./keep",
+                         XRAY_MITM_CONFIG_FILE="./config", XRAY_MITM_STATE_DIR="./state",
                          XRAY_MITM_BACKUP_DIR="./backup", XRAY_MITM_PUBLIC_KEY_URL=URL,
                          XRAY_MITM_PUBLIC_KEY_SHA256=hashlib.sha256(KEY).hexdigest()),
             )
@@ -75,6 +94,14 @@ esac
                 self.assertNotIn("Feed key verified", output)
             else:
                 self.assertIn("Feed key verified", result.stdout)
+
+    def test_host_rollback_state_and_world_path_are_isolated(self):
+        with tempfile.TemporaryDirectory() as outside:
+            sentinel = Path(outside) / "world"
+            sentinel.write_bytes(b"preserve")
+            with patch.dict(os.environ, feed_state_changed="1", XRAY_MITM_APK_WORLD=str(sentinel)):
+                self.simulate({}, [], "No supported HTTPS downloader")
+            self.assertEqual(sentinel.read_bytes(), b"preserve")
 
     def test_curl_preferred(self):
         self.simulate({"curl": "ok", "wget": "ok", "uclient-fetch": "ok"}, ["curl"])
