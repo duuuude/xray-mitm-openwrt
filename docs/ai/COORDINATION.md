@@ -29,17 +29,21 @@ old plan became ready or waive product/release gates.
 
 ## One current checkpoint, separate historical events
 
-### Bind the existing three chats before acting
+### One main chat and one separate operator
 
-Record the exact established chat IDs for `lead`, `reviewer` and
-`router_validation` in one private role registry, with its original SHA-256 in
-Current state. The registry has `schema_version: 1` and a `roles` object with
-exactly those three keys and three distinct canonical UUID strings. Do not
-commit personal chat IDs. Verify each binding against the actual chat before
-recording it; a title, template, memory or agent name is not an identity.
+Development Lead — Owner Console handles requests, status, implementation and
+owner decisions. Only Lead and the authorized operator have permanent private
+bindings. Use a registry with `schema_version: 2` and a `roles` object containing
+exactly `lead` and `router_validation`, two distinct canonical UUIDs. Keep the
+original file digest in Current state. Never commit personal IDs. Verify live
+identities independently of titles. For migration retain the original file,
+pin and records for existing assignments only. Never downgrade to schema 1
+to resolve a routing failure.
 
-Before a specialist assignment, preflight the destination with the existing
-read-only helper:
+Only the registered operator handles authorized device, LuCI and release
+validation. “Router & Release Validation” in evidence describes work, never
+a chat lookup. No live router access from Lead or temporary agents. Verify the
+recipient before handoff even when owner approval is already recorded.
 
 ```sh
 python3 scripts/coordination-state.py --role-registry /absolute/roles.json \
@@ -47,28 +51,42 @@ python3 scripts/coordination-state.py --role-registry /absolute/roles.json \
   --role router_validation --task-id EXACT_REGISTERED_CHAT_ID
 ```
 
-`ROUTE_MATCH` proves only local registry consistency, not live identity, status,
-message authorization or permission for an operation. Refresh the exact chat's
-latest turn under AGENTS.md and inspect a completed previous turn before sending.
-Never interrupt/duplicate an active assignment. Malformed, altered, missing,
-duplicate or mismatched bindings return `HOLD_ROUTING`/exit 1. Do not replace
-the digest merely to make a failed preflight pass.
+If the operator is unavailable, hold that work for the owner. Never substitute
+a historical chat or another agent. Release checks alone grant no device access.
+Follow the authorized recovery plan. Restore temporary staged files before
+stopping and leave restoration unproven without actual evidence.
 
-Lead implements and coordinates; PR Reviewer independently reviews exact source;
-Router & Release Validation owns authorized live-router/browser and release
-qualification. Lead must not absorb specialist execution because its tools are
-available. Messaging and protected operations still require their separate
-human authorization. If a registered chat is unavailable or an alternate chat
-is proposed, stop and obtain owner agreement before changing the binding; never
-silently substitute another agent or create a permanent fourth chat.
+### Bind an independent reviewer for one PR candidate
 
-Existing valid reports keep their original identities and protocol. A historical
-routing mistake alone is not a reason to repeat review, rewrite report IDs or
-invalidate evidence. Record the exception and use the registered roles for new
-assignments. Monitor the active specialist through completion and the applicable
-verified receipt, not just CI. Use one bounded follow-up, pause on completion or
-blocker, and keep restoration unproven until its evidence is read. Do not leave
-staged router files awaiting owner visual acceptance: restore before stopping.
+Use temporary offline helpers only for useful isolated subtasks. Keep a list of
+contributors in the private checkpoint. For each exact PR launch a fresh
+independent reviewer alongside CI. Request readiness only, verify the actual
+task UUID and exclude Lead, operator, author and all helpers. Check the live
+PR and local diff. Run `assign-review` per [HANDOFF.md](HANDOFF.md) and save
+the original SHA-256. Before sending substantive work, refresh the PR and
+compare the live reviewer UUID and current candidate to that assignment.
+
+```sh
+python3 scripts/coordination-state.py --role-registry /absolute/roles.json \
+  --registry-sha256 ORIGINAL_REGISTRY_SHA256 \
+  --role reviewer --task-id ACTUAL_REVIEWER_UUID \
+  --repository duuuude/xray-mitm-openwrt --pr 123 \
+  --base FULL_CURRENT_BASE --head FULL_CURRENT_HEAD \
+  --diff-sha256 CURRENT_COMPLETE_DIFF_SHA256 \
+  --assignment-id ORIGINAL_ASSIGNMENT_ID --assignment-sha256 ORIGINAL_ASSIGNMENT_SHA256
+```
+
+`ROUTE_MATCH` establishes local consistency only. Lead must verify actual
+identity, independence, current status, original assignment and authority
+separately. A changed candidate requires a new review. Any mismatch,
+`HOLD_ROUTING` or command error stops dispatch. Never repin to clear a failure.
+Check the exact latest turn under AGENTS.md before sending. Inspect a
+completed turn and never duplicate or interrupt active work. Keep a single
+bounded watch in the main chat for review and CI. Retire the reviewer after
+the terminal final and review-v2 receipt are verified. Preserve original
+records and protocols for historical or in-flight assignments.
+
+### Resume a task
 
 Keep a secret-free task-scoped checkpoint outside tracked files. Its first
 section is **Current state**, with these required fields:
@@ -93,8 +111,8 @@ every material transition and before stopping or switching tasks. Do not copy
 old statements such as “no signature exists” into current state after they
 cease to be true. A checkpoint is a record, not evidence or an authorization.
 
-Every owner-facing progress/completion update ends with the current result,
-next recommendation and owner action (or `NONE`). Never ask the owner to relay
+Report meaningful progress, results, gaps and any actual owner decision.
+Stay quiet on unchanged polls. Never ask the owner to relay
 routine reports. Protected merge, signing, publication and router operations
 still need their applicable explicit approvals.
 
@@ -128,7 +146,8 @@ failure: exit 0 is **not** a success/review/merge gate.
 | `STOP_SUPERSEDED` | Stop; reconcile changed head/base before any replacement assignment or review. |
 | `HOLD_INVALID` | Pause the monitor, report the evidence conflict and perform a bounded refresh; never keep replaying the old assignment. |
 
-For `STOP_*`, the coordinator must pause/remove the corresponding existing
+Default to in-chat observation. Schedule only when requested.
+For `STOP_*`, the coordinator must pause the corresponding existing
 automation using the app's supported automation tool, record that disposition
 in Current state and stop polling. For `HOLD_INVALID`, pause before recovery;
 do not create a new monitor to recover forgotten state. Use an informative

@@ -2,6 +2,7 @@
 """Guard the explicit, fail-closed handoff contract in agent instructions."""
 
 from pathlib import Path
+import re
 import unittest
 
 
@@ -46,6 +47,23 @@ def read_thread_status(snapshot: dict, task_id: str) -> str | None:
 
 
 class WorkHandoffContractTests(unittest.TestCase):
+    def test_one_main_chat_and_scoped_roles(self) -> None:
+        for doc in (AGENTS, WORKFLOW, PROMPTS):
+            self.assertIn("one main chat", doc.lower())
+            self.assertIn("router_validation", doc)
+            self.assertIn("fresh independent reviewer", " ".join(doc.split()))
+        self.assertEqual(re.findall(r"^## (\d+)\. ", PROMPTS, re.M),
+                         [str(i) for i in range(1, 12)])
+        self.assertIn("Release checks alone grant no device access", PROMPTS)
+        self.assertIn("ROUTE_MATCH", PROMPTS)
+        spec = (ROOT / "docs/ai/COORDINATION.md").read_text(encoding="utf-8")
+        for token in ("schema_version: 2", "--role reviewer", "--assignment-sha256",
+                      "--diff-sha256", "--role router_validation"):
+            self.assertIn(token, spec)
+        for name in ("COORDINATION", "AUTOMATION", "AUTONOMOUS_PR", "MASTER_PLAN"):
+            doc = (ROOT / f"docs/ai/{name}.md").read_text(encoding="utf-8")
+            self.assertNotRegex(doc, r"(?i)three-work (?:process|workflow|operating)|bind the existing three chats")
+
     def test_v2_adoption_is_explicit_scoped_and_owner_gated(self) -> None:
         spec = (ROOT / "docs/ai/HANDOFF.md").read_text(encoding="utf-8")
         for document in (AGENTS, WORKFLOW, PROMPTS):

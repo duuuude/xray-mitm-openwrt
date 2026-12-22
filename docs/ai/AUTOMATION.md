@@ -23,8 +23,8 @@ aware PR verification/evidence follows as Stage 2; neither belongs in the
 Stage 0 branch. Stage 3 then pilots a qualifying local, ChatGPT-subscription-
 authenticated scriptable runtime. Do not begin an unattended controller
 without its recorded invocation, authentication, billing, permission, and
-task-replay go/no-go evidence. Preserve the current three-Work process as a
-fallback and keep all owner and real-system gates.
+task-replay go/no-go evidence. Follow the human-directed
+[one main chat workflow](WORKFLOW.md) and keep all owner and real-system gates.
 
 Existing GitHub Actions may run within their available free allowance.
 Do not use separately billed model APIs, paid runners, or a ChatGPT login

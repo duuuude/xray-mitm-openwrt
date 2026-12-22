@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Read-only exact-identity CI decisions and registered-chat routing preflight.
+"""Read-only CI decisions and pinned operator or per-assignment review routing.
 
 No network, scheduler, review, Git, signing or approval operations are performed.
 CI callers supply fresh GitHub REST records. Routing callers supply a private
@@ -23,23 +23,49 @@ SHA = re.compile(r"[0-9a-f]{40}\Z")
 ACTIVE = {"queued", "in_progress", "waiting", "requested", "pending"}
 CONCLUSIONS = {"success", "failure", "cancelled", "timed_out", "skipped",
                "action_required", "neutral", "stale", "startup_failure"}
-ROLES = {"lead", "reviewer", "router_validation"}
+PERMANENT = {"lead", "router_validation"}
+ROLES = PERMANENT | {"reviewer"}
+DIGEST = re.compile(r"[0-9a-f]{64}\Z")
 
 
-def routing_decision(registry: dict, role: str, task_id: str) -> dict:
-    """Validate destination against a pinned local registry, not permission."""
+def review_matches(lead: str, reviewer: str, *, repository: str, pr: int,
+                   base: str, head: str, diff_sha256: str, assignment_id: str,
+                   assignment_sha256: str) -> bool:
+    """Compare live inputs to the original assign-review seal, without reading a report."""
+    if (repository != "duuuude/xray-mitm-openwrt" or type(pr) is not int or pr <= 0
+            or not SHA.fullmatch(base) or not SHA.fullmatch(head) or base == head
+            or not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._-]{0,127}", assignment_id)
+            or not DIGEST.fullmatch(diff_sha256) or not DIGEST.fullmatch(assignment_sha256)):
+        return False
+    # This is the existing review-v2 assignment, not a second registry or a verdict.
+    expected = {
+        "schema": "xray-mitm-review/v2", "kind": "assignment",
+        "source_task_id": reviewer, "destination_task_id": lead,
+        "assignment_id": assignment_id, "repository": repository, "pr": pr,
+        "base_sha": base, "candidate_sha": head, "diff_sha256": diff_sha256,
+    }
+    encoded = json.dumps(expected, sort_keys=True, separators=(",", ":"), ensure_ascii=False)
+    return hashlib.sha256(encoded.encode("utf-8")).hexdigest() == assignment_sha256
+
+
+def routing_decision(registry: dict, role: str, task_id: str, **review) -> dict:
+    """Schema 1 preserves historical bindings. Schema 2 has no standing reviewer."""
     invalid = {"state": "HOLD_ROUTING", "protected_authority": "NONE",
                "dispatch_authority": "NONE"}
     try:
-        if (set(registry) != {"schema_version", "roles"}
-                or type(registry["schema_version"]) is not int
-                or registry["schema_version"] != 1
-                or set(registry["roles"]) != ROLES or role not in ROLES):
+        version, roles = registry["schema_version"], registry["roles"]
+        if (set(registry) != {"schema_version", "roles"} or type(version) is not int
+                or version not in (1, 2) or role not in ROLES or not isinstance(roles, dict)
+                or set(roles) != (ROLES if version == 1 else PERMANENT)):
             return invalid
-        ids = list(registry["roles"].values())
-        if (len(set(ids)) != len(ROLES)
-                or any(not isinstance(i, str) or str(UUID(i)) != i for i in ids)
-                or task_id != registry["roles"][role]):
+        ids = set(roles.values())
+        if (len(ids) != len(roles)
+                or any(not isinstance(i, str) or str(UUID(i)) != i for i in [*ids, task_id])):
+            return invalid
+        if version == 2 and role == "reviewer":
+            if task_id in ids or not review_matches(roles["lead"], task_id, **review):
+                return invalid
+        elif review or task_id != roles[role]:
             return invalid
         return {"state": "ROUTE_MATCH", "role": role, "task_id": task_id,
                 "protected_authority": "NONE", "dispatch_authority": "NONE"}
@@ -127,13 +153,16 @@ def decision(snapshot: dict, repository: str, pr_number: int, head: str,
 
 
 def main() -> int:
-    parser = argparse.ArgumentParser(description=__doc__)
+    parser = argparse.ArgumentParser(description=__doc__, allow_abbrev=False)
     inputs = parser.add_mutually_exclusive_group(required=True)
     inputs.add_argument("--snapshot", type=Path)
     inputs.add_argument("--role-registry", type=Path)
     parser.add_argument("--registry-sha256")
     parser.add_argument("--role", choices=sorted(ROLES))
     parser.add_argument("--task-id")
+    parser.add_argument("--assignment-id")
+    parser.add_argument("--assignment-sha256")
+    parser.add_argument("--diff-sha256")
     parser.add_argument("--repository")
     parser.add_argument("--pr", type=int)
     parser.add_argument("--head")
@@ -142,10 +171,18 @@ def main() -> int:
     args = parser.parse_args()
     ci_args = (args.repository, args.pr, args.head, args.base, args.run_id)
     routing_args = (args.registry_sha256, args.role, args.task_id)
+    assignment_args = (args.assignment_id, args.assignment_sha256, args.diff_sha256)
+    review = {}
     if args.role_registry:
-        if not all(routing_args) or any(x is not None for x in ci_args):
-            parser.error("routing mode requires digest, role and task ID only")
-    elif not all(x is not None for x in ci_args) or any(x is not None for x in routing_args):
+        if not all(routing_args) or args.run_id is not None:
+            parser.error("routing requires digest, role and task ID and forbids run IDs")
+        if any(x is not None for x in assignment_args + ci_args[:4]):
+            if args.role != "reviewer" or not all(assignment_args + ci_args[:4]):
+                parser.error("only reviewer routing accepts a complete review assignment")
+            review = dict(repository=args.repository, pr=args.pr, head=args.head, base=args.base,
+                          diff_sha256=args.diff_sha256, assignment_id=args.assignment_id,
+                          assignment_sha256=args.assignment_sha256)
+    elif not all(x is not None for x in ci_args) or any(x is not None for x in routing_args + assignment_args):
         parser.error("CI mode requires repository, PR, head, base and run IDs only")
     try:
         with (args.role_registry or args.snapshot).open("rb") as stream:
@@ -165,7 +202,7 @@ def main() -> int:
             return obj
         snapshot = json.loads(raw, object_pairs_hook=unique)
         if args.role_registry:
-            outcome = routing_decision(snapshot, args.role, args.task_id)
+            outcome = routing_decision(snapshot, args.role, args.task_id, **review)
         else:
             outcome = decision(snapshot, args.repository, args.pr, args.head, args.base,
                                tuple(args.run_id), datetime.now(timezone.utc))

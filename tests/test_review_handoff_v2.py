@@ -85,6 +85,43 @@ class ReviewV2Tests(unittest.TestCase):
         self.assertEqual(self.assign().returncode, 0)
         self.assertEqual(self.write().returncode, 0)
 
+    def test_route_matches_the_real_frozen_assignment_and_rejects_drift(self):
+        self.assertEqual(self.assign().returncode, 0)
+        registry = self.root / "roles.json"
+        router = "55555555-5555-4555-8555-555555555555"
+        registry.write_text(json.dumps({"schema_version": 2,
+                                        "roles": {"lead": LEAD, "router_validation": router}}))
+        fields = {"role": "reviewer", "task-id": SOURCE, "assignment-id": "assignment-one",
+                  "assignment-sha256": self.assignment_sha, "diff-sha256": self.diff,
+                  "repository": "duuuude/xray-mitm-openwrt", "pr": "92",
+                  "base": self.base, "head": self.head,
+                  "registry-sha256": hashlib.sha256(registry.read_bytes()).hexdigest()}
+
+        def route(**overrides):
+            args = ["python3", str(ROOT / "scripts/coordination-state.py"),
+                    "--role-registry", str(registry)]
+            for key, value in {**fields, **overrides}.items():
+                args.extend(["--" + key, value])
+            return subprocess.run(args, capture_output=True, text=True, timeout=10)
+
+        result = route()
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(json.loads(result.stdout), {
+            "state": "ROUTE_MATCH", "role": "reviewer", "task_id": SOURCE,
+            "protected_authority": "NONE", "dispatch_authority": "NONE"})
+        for key, invalid in (("task-id", LEAD), ("task-id", router), ("task-id", TURN),
+                             ("assignment-id", "other"), ("assignment-sha256", "1" * 64),
+                             ("repository", "other/project"), ("pr", "93"), ("pr", "-1"),
+                             ("head", "1" * 40), ("base", "2" * 40),
+                             ("diff-sha256", "a" * 64), ("registry-sha256", "f" * 64)):
+            with self.subTest(key=key, value=invalid):
+                result = route(**{key: invalid})
+                self.assertEqual(result.returncode, 1)
+                self.assertEqual(json.loads(result.stdout)["state"], "HOLD_ROUTING")
+        for key, value in (("role", "router_validation"), ("run-id", "1")):
+            self.assertEqual(route(**{key: value}).returncode, 2)
+        self.assertEqual(list(self.store.glob("review-v2-report-*")), [])
+
     def completed_log(self, text, turn=TURN):
         record = {"timestamp": "2026-09-01T00:01:00Z", "type": "event_msg",
                   "payload": {"type": "task_complete", "turn_id": turn, "last_agent_message": text}}

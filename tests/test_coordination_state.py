@@ -9,6 +9,7 @@ import tempfile
 import unittest
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
+from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parents[1]
 SCRIPT = ROOT / "scripts/coordination-state.py"
@@ -185,6 +186,34 @@ class RoutingTests(unittest.TestCase):
     def test_exact_roles_match_without_granting_authority(self):
         for role, task in self.registry["roles"].items():
             self.assertEqual(self.classify(role, task), "ROUTE_MATCH")
+
+    def test_one_main_chat_and_isolated_operator(self):
+        self.registry["schema_version"] = 2
+        roles = self.registry["roles"]
+        former = roles.pop("reviewer")
+        for role, task in roles.items():
+            self.assertEqual(self.classify(role, task), "ROUTE_MATCH")
+            self.assertEqual(self.classify(role, former), "HOLD_ROUTING")
+            self.assertEqual(self.classify("reviewer", task), "HOLD_ROUTING")
+        self.assertEqual(self.classify("reviewer", former), "HOLD_ROUTING")
+        self.assertEqual(self.classify("router_validation", roles["lead"]), "HOLD_ROUTING")
+        self.assertEqual(self.classify("lead", roles["router_validation"]), "HOLD_ROUTING")
+        with patch.object(module, "review_matches", return_value=True) as match:
+            for task in roles.values():
+                self.assertEqual(self.classify("reviewer", task), "HOLD_ROUTING")
+            match.assert_not_called()
+
+    def test_registry_schema_cannot_silently_change_bindings(self):
+        self.registry["schema_version"] = 2
+        self.assertEqual(self.classify(), "HOLD_ROUTING")  # standing reviewer forbidden
+        roles = self.registry["roles"]
+        del roles["reviewer"]
+        for version in (True, 1, 2.0, 3):
+            self.registry["schema_version"] = version
+            self.assertEqual(self.classify(), "HOLD_ROUTING")
+        self.registry["schema_version"] = 2
+        roles["router_validation"] = roles["lead"]
+        self.assertEqual(self.classify(), "HOLD_ROUTING")
 
     def test_lead_cannot_substitute_for_validator_or_reviewer(self):
         for role in ("reviewer", "router_validation"):

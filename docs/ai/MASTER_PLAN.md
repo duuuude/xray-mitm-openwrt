@@ -530,8 +530,8 @@ without rebuilding package bytes. Actual protected tag/publication execution
 remains owner-gated.
 Stage 7 was not required because the candidate was documentation-only. Stage 8
 was then qualified for bounded local operation through the replay and safety
-cases recorded below. The default three-Work workflow remains the supported
-operating mode; unattended cutover is not qualified. PR #48 then completed
+cases recorded below. See [WORKFLOW.md](WORKFLOW.md) for the current
+human-directed operating model. Unattended cutover is not qualified. PR #48 then completed
 the P1 partial-bundle inspection item with independent source review, protected
 artifact validation, AX4200 integration, synthetic-state inspection, trusted
 rollback, and exact recovery comparison. The official OpenWrt compatibility
@@ -791,8 +791,8 @@ Qualification boundary:
   router/certificate authority, CI login, or any claim that Plus capacity and
   billing are unlimited or fully observable.
 
-This completes the staged autonomous workflow qualification without changing
-the required three-Work operating model. At the time of this qualification,
+The staged autonomous workflow qualification preserved the then-current
+manual process. At the time of this qualification,
 the official OpenWrt compatibility evidence initiative was the next active
 implementation item; its capability/fallback implementation slice is now
 complete in PR #59 and its guarded router DNS fallback correction is complete

@@ -49,6 +49,12 @@ task/turn and reconcile context. This contract never grants protected authority.
 
 ## Frozen assignment, exact reviewed diff
 
+Start the fresh temporary reviewer with a readiness request only. Confirm
+its live UUID and exclude author, contributors, Lead and operator. Follow
+[COORDINATION.md](COORDINATION.md) for schema 2. Run the routing preflight
+using the original assignment digest and current PR identity before sending
+substantive work. A digest alone cannot establish independence.
+
 Lead creates one immutable `assign-review` record before sending the review:
 
 ```sh
