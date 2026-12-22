@@ -54,16 +54,36 @@ die() {
 download() {
 	url="$1"
 	destination="$2"
+	curl_status=''
 
-	if command -v uclient-fetch >/dev/null 2>&1; then
-		uclient-fetch -q -O "$destination" "$url"
-	elif command -v wget >/dev/null 2>&1; then
-		wget -q -O "$destination" "$url"
-	elif command -v curl >/dev/null 2>&1; then
-		curl -fL --retry 3 -o "$destination" "$url"
+	if command -v curl >/dev/null 2>&1; then
+		if curl -q -fgsL --proto '=https' --proto-redir '=https' \
+			--connect-timeout 10 --max-time 30 -o "$destination" "$url" 2>/dev/null; then
+			return 0
+		else
+			curl_status=$?
+		fi
+		# Only retry transport failures. Leave TLS, HTTP and local errors terminal.
+		case "$curl_status" in
+			5|6|7|16|18|28|52|55|56|92) ;;
+			*) die "Feed key download with curl failed (exit $curl_status)." ;;
+		esac
+		rm -f "$destination" || die 'Could not discard the partial feed key.'
+		say "Feed key download with curl failed (exit $curl_status). Checking for a fallback..."
+	fi
+
+	# OpenWrt often provides wget as a link to uclient-fetch. Try only one.
+	if command -v wget >/dev/null 2>&1; then
+		fetch_tool=wget
+	elif command -v uclient-fetch >/dev/null 2>&1; then
+		fetch_tool=uclient-fetch
+	elif [ -n "$curl_status" ]; then
+		die 'Feed key download failed and no fallback downloader is available.'
 	else
 		die 'No supported HTTPS downloader was found (uclient-fetch, wget, or curl).'
 	fi
+	"$fetch_tool" -q -T 30 -O "$destination" "$url" 2>/dev/null || \
+		die "Feed key download with $fetch_tool failed (exit $?)."
 }
 
 validate_https_url() {
@@ -287,6 +307,8 @@ esac
 
 umask 077
 work_dir="$(mktemp -d "${TMPDIR:-/tmp}/xray-mitm-install.XXXXXX")"
+# Rollback is valid only after this invocation has captured its own snapshots.
+feed_state_changed=0
 trap cleanup EXIT
 trap 'exit 129' HUP
 trap 'exit 130' INT

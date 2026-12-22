@@ -9,6 +9,7 @@ import tempfile
 import unittest
 
 from check_published_installer import PUBLISHED_SHA256, PUBLISHED_URL
+from test_installer_download import FeedKeyDownloadTests  # shared unittest cases
 
 ROOT = Path(__file__).resolve().parents[1]
 
