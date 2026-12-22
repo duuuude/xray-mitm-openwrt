@@ -14,6 +14,7 @@ import unittest
 from pathlib import Path
 
 from check_published_installer import PUBLISHED_SHA256, PUBLISHED_URL
+from test_installer_download import FeedKeyDownloadTests  # shared unittest cases
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -102,19 +103,18 @@ class InstallerTests(unittest.TestCase):
             print(os.environ.get("FAKE_UID", "0"))
             """,
         )
-        self.write_fake(
-            "uclient-fetch",
-            """
+        key_download = """
             import os
             import shutil
             import sys
             from pathlib import Path
 
-            destination = Path(sys.argv[sys.argv.index("-O") + 1])
+            destination = Path(sys.argv[-2])
             asset = sys.argv[-1].rsplit("/", 1)[-1]
             shutil.copyfile(Path(os.environ["XRAY_MITM_FIXTURES"]) / asset, destination)
-            """,
-        )
+        """
+        for tool in ("curl", "wget", "uclient-fetch"):
+            self.write_fake(tool, key_download)
         self.write_fake(
             "apk",
             """
@@ -264,6 +264,19 @@ class InstallerTests(unittest.TestCase):
     @property
     def keep_file(self) -> Path:
         return self.keep_dir / "xray-mitm-feed"
+
+    def test_partial_key_timeout_recovers_before_apk_install(self) -> None:
+        self.write_fake("curl", """
+            import sys
+            from pathlib import Path
+            Path(sys.argv[-2]).write_bytes(b"partial")
+            raise SystemExit(28)
+        """)
+        result = self.run_installer()
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertIn("Authenticated installation/update complete.", result.stdout)
+        self.assertEqual(self.installed_key.read_bytes(), self.public_key.read_bytes())
+        self.assertEqual(self.apk_calls(), [["update"], *PLAN, ["add", *PAIR], ["upgrade", *PAIR]])
 
     def test_verified_key_configures_feed_and_installs_by_package_name(self) -> None:
         result = self.run_installer()
@@ -515,6 +528,10 @@ class InstallerTests(unittest.TestCase):
             import os, sys, shutil
             from pathlib import Path
             tool = Path(sys.argv[0]).name
+            if sys.argv[-1] != os.environ["PUBLISHED_URL"]:
+                # Route inner feed-key requests to the separate fixture.
+                fixture = Path(sys.argv[0]).with_name("uclient-fetch")
+                os.execv(fixture, [str(fixture), *sys.argv[1:]])
             failure = os.environ["FAILURE"]
             with open(os.environ["DOWNLOAD_LOG"], "a") as calls:
                 print(tool, file=calls)

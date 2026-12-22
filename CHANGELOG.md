@@ -11,6 +11,9 @@ versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 - Download the installer with curl first and fall back to wget if curl is unavailable or fails.
   Discard partial downloads and verify the same pinned checksum before execution.
+- Fetch the feed public key with curl first. If curl is missing or encounters a
+  transport error, try wget or uclient-fetch with a network timeout. Discard
+  partial downloads and stop on a key checksum mismatch before updating the feed.
 
 ## [0.4.7] - 2026-12-20
 
