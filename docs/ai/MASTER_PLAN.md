@@ -11,8 +11,8 @@ The authoritative source is:
 
 - Repository: `https://github.com/duuuude/xray-mitm-openwrt.git`
 - Public branch: `main`
-- Review/audit baseline: `f09127111761d370b8666899681b7ca96db63788`, observed
-  on main after PR #108 on 2026-12-22.
+- Review/audit baseline: `c215bb99b87d390f32fe14c46553c20d963e9df3`, observed
+  on main after PR #110 on 2026-12-22.
 - Published package baseline: [v0.4.7](https://github.com/duuuude/xray-mitm-openwrt/releases/tag/v0.4.7),
   `0.4.7-r1`, for OpenWrt 25.12/APK.
 - Canonical clone root: `<repo-root>`
@@ -613,7 +613,7 @@ owner-approved merge before selecting another PR.
 
 **v0.4.7 is published.** Keep the installer URL and checksum pinned to those
 bytes until a separately approved release has been published and verified.
-The proposed reliability work does not change the released installer.
+The merged reliability fixes leave the published v0.4.7 asset unchanged.
 
 **v0.4.5 publication is complete.** The dated protected-publisher and public
 Release/Pages verification are recorded above. Retain its immutable signed tag
@@ -667,10 +667,8 @@ matrix or clearly label manual inputs as unsupported experiments.
 
 ## Priority order and PR discipline
 
-The owner selected feed-key download reliability as the next installer change.
-The remaining priorities are proposals. A possible v0.4.8 milestone depends on
-the results and a separate release decision. This audit makes no new router
-health or cleanup claim.
+The owner selected v0.4.8 metadata preparation. Later priorities remain
+proposals. No release or live device work is authorized by this plan.
 
 Use one coherent candidate, applicable offline/CI gates and independent
 review-v2. Request explicit owner squash-merge approval only after those gates
@@ -682,7 +680,7 @@ metadata candidate, independent review and applicable CI.
 
 | Priority | Next action / initiative | Type | Reason |
 | --- | --- | --- | --- |
-| 1 | Make the installer’s feed-key download resilient to transport failures. | Installer | A failed first tool currently ends installation even if another downloader works. |
+| 1 | Prepare v0.4.8 metadata and review the required evidence. | Release preparation | The merged installer improvements still need a versioned release. |
 | 2 | Evaluate the 25.12.7 SDK and compatibility in isolated CI. | Compatibility | The supported 25.12 family has newer security fixes than the pinned SDK. |
 | 3 | Distinguish feed access, signature and dependency errors in install diagnostics. | Usability | Help users locate failures without exposing credentials or changing trust. |
 | 4 | Close remaining standalone and optional PassWall2 validation gaps. | Validation | Cover absent, disabled and supported configurations, recovery and rollback with separate authorization for device checks. |
@@ -955,18 +953,17 @@ A documentation milestone does not itself initiate this release sequence.
 
 ## Recommended next state change
 
-### Owner-selected next slice: reliable feed-key downloads
+### Owner-selected next slice: prepare v0.4.8
 
-1. Prefer curl for the feed public key. Use timeouts, remove partial output
-   before fallback and preserve compatibility with stock OpenWrt downloaders.
-2. Verify the pinned key digest before changing persistent state. A digest
-   mismatch must stop immediately. Preserve signature checks and rollback.
-3. Simulate timeouts, missing tools, partial writes, exhausted fallback and
-   wrong key bytes on macOS, Windows and Linux. Keep the public guide pins
-   unchanged. Record CI, native OpenWrt and hardware evidence separately.
-4. Leave required OpenWrt validation pending until separately authorized.
-   Do not start a release, change the SDK baseline or access a router as part
-   of this work.
+PR #109 reconciled the roadmap. PR #110 added feed-key download fallback,
+partial-file cleanup and protection against premature rollback. The installer
+was tested against loopback mirrors of signed v0.4.7 packages in isolated
+OpenWrt 25.12.5 userspace. This leaves v0.4.8 packages and hardware unverified.
+
+Review the metadata and version display, complete required validation and
+check the exact merged-main build before any release decision. Keep both
+guides pinned to v0.4.7 until publication and verification of the next asset.
+Production signing and publication require separate approval.
 
 Keep issue #27 open while native 24.10/IPK qualification and a supported public
 distribution path are missing. A draft update may explain completed IPK builds

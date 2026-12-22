@@ -7,6 +7,8 @@ versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [0.4.8] - 2026-12-22
+
 ### Fixed
 
 - Download the installer with curl first and fall back to wget if curl is unavailable or fails.
@@ -16,6 +18,13 @@ versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   partial downloads and stop on a key checksum mismatch before updating the feed.
 - Preserve existing feed settings on early failures even when the calling
   shell exports a stale rollback flag.
+
+### Compatibility
+
+- Targets OpenWrt 25.12 with APK. A clean installation still needs access
+  to the signed OpenWrt feeds for missing dependencies, including curl.
+- The installer was exercised in isolated OpenWrt userspace with signed
+  v0.4.7 packages. Hardware and v0.4.8 package validation remain separate.
 
 ## [0.4.7] - 2026-12-20
 
@@ -258,7 +267,8 @@ versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - LuCI service, certificate lifecycle, health-check, and optional PassWall2 controls.
 - English and Persian installation and operating instructions.
 
-[Unreleased]: https://github.com/duuuude/xray-mitm-openwrt/compare/v0.4.7...HEAD
+[Unreleased]: https://github.com/duuuude/xray-mitm-openwrt/compare/v0.4.8...HEAD
+[0.4.8]: https://github.com/duuuude/xray-mitm-openwrt/compare/v0.4.7...v0.4.8
 [0.4.7]: https://github.com/duuuude/xray-mitm-openwrt/compare/v0.4.6...v0.4.7
 [0.4.6]: https://github.com/duuuude/xray-mitm-openwrt/compare/v0.4.5...v0.4.6
 [0.4.5]: https://github.com/duuuude/xray-mitm-openwrt/compare/v0.4.4...v0.4.5
