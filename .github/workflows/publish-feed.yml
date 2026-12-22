@@ -217,7 +217,7 @@ jobs:
           sh scripts/release-notes.sh "$GITHUB_WORKSPACE" "$GITHUB_REF_NAME" \
             > site/RELEASE_NOTES.md
           printf '%s  %s\n' \
-            '48787b593b27697f01cf6f23c504c35e10e3ebcab76676972d222938517e949f' \
+            '5485a00944ae30b4243c4b23a815df6297d696815430043ec1e900335074c0c3' \
             'install.sh' > site/INSTALLER_SHA256
           (
             cd site
