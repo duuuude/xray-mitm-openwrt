@@ -609,7 +609,15 @@ async function testServiceStatePresentationAndSafety() {
 		assert.ok(find(service, node => node.tag === 'button' &&
 			text(node) === (kind === 'running' ? 'Restart service' : 'Start service')),
 			'existing explicit service-action controls remain unchanged');
-		const guide = text(overview.renderSetupGuide(status, {}, inspect));
+		const setupGuide = overview.renderSetupGuide(status, {}, inspect);
+		const guide = text(setupGuide);
+		for (const name of ['xray-mitm-status-strip', 'xray-mitm-step-strip']) {
+			const grid = find(setupGuide, node => node.attributes.class === name);
+			assert.ok(grid, name);
+			assert.doesNotMatch(grid.attributes.style, /grid-template-columns/);
+		}
+		const css = text(find(setupGuide, node => node.tag === 'style'));
+		assert.match(css, /repeat\(4,.*@media\(max-width:900px\).*repeat\(2,.*@media\(max-width:520px\).*grid-template-columns:1fr/);
 		if (kind === 'unknown') {
 			assert.match(guide, /Check MITM status/);
 			assert.match(guide, /Service status is unknown/);

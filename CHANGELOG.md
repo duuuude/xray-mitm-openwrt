@@ -11,6 +11,9 @@ versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
+- Let the LuCI dashboard cards stack on phones and use two columns on tablets.
+- Restore LuCI backend registration on OpenWrt 24.10 by using BusyBox to
+  create private temporary directories for certificate imports and routing previews.
 - Download the installer with curl first and fall back to wget if curl is unavailable or fails.
   Discard partial downloads and verify the same pinned checksum before execution.
 - Fetch the feed public key with curl first. If curl is missing or encounters a
