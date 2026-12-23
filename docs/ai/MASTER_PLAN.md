@@ -1,6 +1,6 @@
 # Xray MITM OpenWrt — Master Plan
 
-Milestone roadmap last audited on 2026-12-22.
+Milestone roadmap last audited on 2026-12-23.
 
 This plan is based on the actual canonical repository, not on an earlier plan
 or historical checkout.
@@ -11,10 +11,10 @@ The authoritative source is:
 
 - Repository: `https://github.com/duuuude/xray-mitm-openwrt.git`
 - Public branch: `main`
-- Review/audit baseline: `c215bb99b87d390f32fe14c46553c20d963e9df3`, observed
-  on main after PR #110 on 2026-12-22.
-- Published package baseline: [v0.4.7](https://github.com/duuuude/xray-mitm-openwrt/releases/tag/v0.4.7),
-  `0.4.7-r1`, for OpenWrt 25.12/APK.
+- Review/audit baseline: `4bfe46ed5174accb6a729f9d0cb9d5df9a7afd4b`, observed
+  on main after PR #112 on 2026-12-23.
+- Published package baseline: [v0.4.8](https://github.com/duuuude/xray-mitm-openwrt/releases/tag/v0.4.8),
+  `0.4.8-r1`, for OpenWrt 25.12/APK.
 - Canonical clone root: `<repo-root>`
 - Temporary task worktrees: `<workspace-root>/worktrees/`
 
@@ -26,6 +26,30 @@ remotes, upstream, and status before acting.
 Use one canonical clone for repository work and create isolated task worktrees
 only under `<workspace-root>/worktrees/`. Any destructive cleanup must follow
 the safety rules in `AGENTS.md`; ambiguous work is not removed automatically.
+
+## Current milestone — v0.4.8 published on 2026-12-23
+
+[Next priorities for v0.4.9](#priority-order-and-pr-discipline) are proposals.
+The public installation path remains OpenWrt 25.12.x with APK.
+
+- [PR #111](https://github.com/duuuude/xray-mitm-openwrt/pull/111) fixed
+  responsive dashboard layouts and LuCI RPC registration on 24.10. Isolated
+  ARM64 tests of the PR packages covered fresh and repeat installs on 25.12.5
+  and 24.10.8, an APK upgrade from v0.4.7 and authenticated browser checks.
+  Temporary AX4200 file staging passed UI review and restoration. The device
+  retained v0.4.7 after restoration. No v0.4.8 package upgrade was tested on it.
+- The signed release tag points to `c6ce74bef8cfbccfaeb6dd94d14eb39b2b04bbbb`.
+  The [APK build](https://github.com/duuuude/xray-mitm-openwrt/actions/runs/51332465197)
+  and [IPK build](https://github.com/duuuude/xray-mitm-openwrt/actions/runs/51332465251)
+  passed. The [publisher](https://github.com/duuuude/xray-mitm-openwrt/actions/runs/51372305508)
+  promoted the APK pair. The public index signature, package bytes and
+  installer checksum were verified. An isolated 25.12.5 mirror test used
+  those published bytes with wget fallback and then curl.
+- [PR #112](https://github.com/duuuude/xray-mitm-openwrt/pull/112) updated
+  all six English and Persian commands and their checks. The
+  [portability workflow](https://github.com/duuuude/xray-mitm-openwrt/actions/runs/51377251335)
+  passed on Windows, macOS and Ubuntu using simulated connections. A separate
+  job verified the public download. The release source predates this guide update.
 
 ## Milestone reconciliation — 2026-10-04
 
@@ -98,9 +122,10 @@ The owner requested v0.4.7 publication without contacting the router.
 - PR #103 prepared v0.4.7, published on 2026-12-21. PR #104 pinned both
   installation guides and the release download check to the same asset.
 - PRs #105 and #106 added fallback for the command that downloads
-  `install.sh`. The guides now try curl first and wget second. The published
-  script itself still selects the first available tool for the feed key and
-  exits if that tool fails. Signed package indexes use the package manager.
+  `install.sh`. The guides tried curl first and wget second. The v0.4.7
+  script still exited if its first available feed-key downloader failed.
+  PR #110 added feed-key transport fallback and partial-file cleanup for
+  v0.4.8. The package manager still handles signed indexes.
 - PR #107 scoped package builds to relevant files and cancels superseded
   PR checks. PR #108 adopted one owner conversation, independent temporary
   review alongside CI and a separate operator for authorized validation.
@@ -611,9 +636,9 @@ owner-approved merge before selecting another PR.
 
 ### Completed publication and future owner gates
 
-**v0.4.7 is published.** Keep the installer URL and checksum pinned to those
-bytes until a separately approved release has been published and verified.
-The merged reliability fixes leave the published v0.4.7 asset unchanged.
+Keep both guides and the public asset check pinned to v0.4.8 until a
+subsequent approved release has been published and verified. Preserve the
+existing release assets and tags.
 
 **v0.4.5 publication is complete.** The dated protected-publisher and public
 Release/Pages verification are recorded above. Retain its immutable signed tag
@@ -632,29 +657,27 @@ condition for a new release, not an outstanding v0.4.5 task.
 The approved compatibility initiative is documented in
 `docs/OPENWRT_COMPATIBILITY.md`. Its initial families are official 24.10.x
 using OPKG/IPK and official 25.12.x using APK. The public 25.12 contract stays
-in force while 24.10 remains an unproven legacy target.
+in force while 24.10 remains a legacy test target.
 
 - 24.10.8 and 25.12.5 are the recorded SDK baselines. Assess
   [OpenWrt 25.12.7](https://lists.openwrt.org/pipermail/openwrt-announce/2026-December/000092.html)
   following its security fixes. Verify SDK availability, package dependencies
   and test results before proposing a change to the build or publisher pins.
 - The first 24.10 target is `aarch64_cortex-a53`, matching the physical lab
-  router; a generic SDK build alone is not hardware evidence.
+  router. A generic SDK build alone cannot establish hardware behavior.
 - Existing 25.12 APK packaging, signed-feed trust, installer behavior, and
   AX4200/browser gates remain protected.
-- No local x86 emulation, Docker VM, firmware downgrade, or replacement of the
-  physical-router gate is part of the plan.
+- Isolated ARM64 userspace tests complement the physical-router gate.
+  Local x86 emulation, Docker VMs and firmware downgrades remain out of scope.
 - PassWall2 remains optional; standalone service capability and integration
   capability must be evidenced separately.
 
 Stage 0 contract work, Stage 1 package-build work, and Stage 2 installer
 mechanics are complete. Stage 3 has bounded 25.12/APK standalone-service,
 certificate-preservation, configuration-preservation, recovery, and rollback
-evidence; 24.10/IPK native runtime and hardware evidence are explicitly
-unproven because no compatible target was available. The 25.12 APK path remains
-public and protected; 24.10 OPKG requires enabled signature checking plus
-explicit authenticated feed inputs and has no default public feed. Production
-24.10/IPK publication and final 24.10 support claims remain future gates.
+evidence. PR #111 added isolated IPK installation and LuCI evidence.
+The 24.10 OPKG installer still requires signature checking, an explicit feed
+and a pinned public key. No default public IPK feed exists.
 
 The guarded router DNS fallback correction is complete in PR #62. Its protected
 candidate passed the 25.12/APK live gate and exact recovery; this does not
@@ -667,8 +690,46 @@ matrix or clearly label manual inputs as unsupported experiments.
 
 ## Priority order and PR discipline
 
-The owner selected v0.4.8 metadata preparation. Later priorities remain
-proposals. No release or live device work is authorized by this plan.
+### Proposed v0.4.9 priorities
+
+1. **Check the supported platform first.** Compare the pinned 25.12.5 SDK
+   with [25.12.7](https://lists.openwrt.org/pipermail/openwrt-announce/2026-December/000092.html)
+   in isolation. Record SDK image availability and digest, dependency resolution,
+   core and LuCI package builds and LuCI registration. Test fresh install, upgrade from
+   v0.4.8 and repeat installation with synthetic state. Report any differences
+   before proposing a coordinated build and publisher pin change.
+2. **Make installer failures actionable.** The installer groups index download
+   and signature failures in one message. Identify the failed stage and report
+   transport, trust or dependency errors only when evidence permits. Retain
+   an explicit unknown cause for ambiguous package-manager output. Cover
+   timeouts, truncated downloads, bad signatures and missing dependencies
+   in isolated fixtures. Verify that failed preflight leaves package selection
+   and feed settings intact and never exposes private URLs or credentials.
+3. **Prove preservation during upgrades.** Start with an edited configuration
+   and an existing `.apk-new`. Compare both before and after repeat installs
+   and injected failures. Record package versions separately from feed recovery.
+   Exercise standalone operation with PassWall2 absent and disabled before
+   optional active integration. Require a separate decision for device tests.
+
+### Backlog and scope decisions
+
+- [Issue #27](https://github.com/duuuude/xray-mitm-openwrt/issues/27) was the
+  only open issue at the audit. It asks for a usable 24.10 installation path.
+  Keep it open. Upstream [ended security support](https://lists.openwrt.org/pipermail/openwrt-announce/2026-December/000091.html)
+  in September 2026. Defer public IPKs outside the proposed patch scope.
+  Reconsider only with an explicit maintenance decision, authenticated
+  distribution, upgrade and rollback tests, and native hardware evidence.
+  Obtain separate approval before posting any update to the issue.
+- **CI reliability.** Four hosted macOS attempts for PR #112 ended before
+  a runner was assigned. The fifth passed. Track queue cancellations separately
+  from test failures. If shortages recur, evaluate another compatible hosted
+  runner while retaining macOS coverage and the existing merge checks.
+- Keep the historical restart timing failures under observation. Capture
+  timing and process evidence if they recur before changing test thresholds.
+
+### Review and release boundaries
+
+These priorities grant no device, publication or merge authority.
 
 Use one coherent candidate, applicable offline/CI gates and independent
 review-v2. Request explicit owner squash-merge approval only after those gates
@@ -677,14 +738,6 @@ or reviewer judgment.
 Do not create duplicate monitors or reopen completed UI reviews/browser gates
 merely because CI finishes later. Any future release preparation needs its own
 metadata candidate, independent review and applicable CI.
-
-| Priority | Next action / initiative | Type | Reason |
-| --- | --- | --- | --- |
-| 1 | Prepare v0.4.8 metadata and review the required evidence. | Release preparation | The merged installer improvements still need a versioned release. |
-| 2 | Evaluate the 25.12.7 SDK and compatibility in isolated CI. | Compatibility | The supported 25.12 family has newer security fixes than the pinned SDK. |
-| 3 | Distinguish feed access, signature and dependency errors in install diagnostics. | Usability | Help users locate failures without exposing credentials or changing trust. |
-| 4 | Close remaining standalone and optional PassWall2 validation gaps. | Validation | Cover absent, disabled and supported configurations, recovery and rollback with separate authorization for device checks. |
-| 5 | Reassess legacy 24.10 scope and issue #27 with the owner. | Support decision | IPK builds alone cannot establish safe installation, runtime, rollback or distribution. |
 
 ## Completed Stage 3 qualification record — merged PR #41
 
@@ -953,24 +1006,11 @@ A documentation milestone does not itself initiate this release sequence.
 
 ## Recommended next state change
 
-### Owner-selected next slice: prepare v0.4.8
+Start with an isolated 25.12.7 compatibility assessment against the published
+v0.4.8 baseline. Use the [priority list](#priority-order-and-pr-discipline)
+to record pass, failure or missing evidence for each comparison. Keep the
+production pins unchanged during assessment. If the SDK is unavailable,
+record that blocker and proceed with offline installer diagnostics.
 
-PR #109 reconciled the roadmap. PR #110 added feed-key download fallback,
-partial-file cleanup and protection against premature rollback. The installer
-was tested against loopback mirrors of signed v0.4.7 packages in isolated
-OpenWrt 25.12.5 userspace. This leaves v0.4.8 packages and hardware unverified.
-
-Review the metadata and version display, complete required validation and
-check the exact merged-main build before any release decision. Keep both
-guides pinned to v0.4.7 until publication and verification of the next asset.
-Production signing and publication require separate approval.
-
-Keep issue #27 open while native 24.10/IPK qualification and a supported public
-distribution path are missing. A draft update may explain completed IPK builds
-and OPKG installer trust groundwork without promising support, an ETA or
-installed-package rollback. Posting that draft needs separate owner approval.
-
-Before selecting later work, refresh live main, applicable evidence and this
-milestone baseline using the roadmap-state guard. Reconcile only meaningful
-milestone drift, not each merge SHA. Completed v0.4.5 publication, coordination
-v2 adoption and universal PR validation are not pending work to replay.
+Refresh the roadmap guard before selecting subsequent work. Reconcile new
+milestones without repeating completed release or review tasks.
