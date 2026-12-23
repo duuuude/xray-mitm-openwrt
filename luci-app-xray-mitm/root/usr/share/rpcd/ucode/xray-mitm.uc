@@ -2,7 +2,7 @@
 
 'use strict';
 
-import { mkdtemp, open, popen, rmdir, unlink } from 'fs';
+import { open, popen, rmdir, unlink } from 'fs';
 
 const CTL = '/usr/sbin/xray-mitmctl';
 const MAX_JSON = 128 * 1024;
@@ -22,6 +22,26 @@ function openCommand(argv) {
 		push(quoted, "'" + join("'\"'\"'", split(arg, "'")) + "'");
 	}
 	return popen(join(' ', quoted), 'r');
+}
+
+// OpenWrt 24.10 lacks fs.mkdtemp. BusyBox mktemp -d creates the directory
+// exclusively with mode 0700. Only fixed internal prefixes are permitted.
+function privateDirectory(kind) {
+	if (kind != 'rpc' && kind != 'plan')
+		return null;
+
+	let prefix = '/tmp/xray-mitm-' + kind + '.';
+	let proc = openCommand([ '/bin/mktemp', '-d', prefix + 'XXXXXX' ]);
+	if (!proc)
+		return null;
+
+	let output = proc.read(128);
+	let status = proc.close();
+	if (status != 0 || type(output) != 'string' || index(output, prefix) != 0 ||
+		!match(substr(output, length(prefix)), /^[A-Za-z0-9]{6}\n$/))
+		return null;
+
+	return trim(output);
 }
 
 function runJson(argv) {
@@ -235,7 +255,7 @@ const methods = {
 				!hasOneCertificate(cert) || !hasOnePrivateKey(key))
 				return resultError('The certificate or private key has an invalid format.');
 
-			let dir = mkdtemp('/tmp/xray-mitm-rpc.XXXXXX');
+			let dir = privateDirectory('rpc');
 
 			if (!dir)
 				return resultError('Unable to create private temporary storage.');
@@ -327,7 +347,7 @@ const methods = {
 			if (!validPlanRequest(request.args))
 				return resultError('The routing request is invalid.');
 
-			let dir = mkdtemp('/tmp/xray-mitm-plan.XXXXXX');
+			let dir = privateDirectory('plan');
 
 			if (!dir)
 				return resultError('Unable to create private temporary storage.');

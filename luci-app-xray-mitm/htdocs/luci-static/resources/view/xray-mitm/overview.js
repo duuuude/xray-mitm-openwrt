@@ -7,7 +7,7 @@
 'require xray-mitm.ui as uiHelpers';
 
 /* Keep this fallback synchronized with xray-mitm/Makefile PKG_VERSION. */
-var PROJECT_VERSION = '0.4.7';
+var PROJECT_VERSION = '0.4.8';
 
 function servicePresentation(status) {
 	var kind = state.serviceState(status);
@@ -875,11 +875,12 @@ return view.extend({
 		var toneColors = { good: '#2f7d32', warn: '#a15c00' };
 
 		return E('div', {}, [
-			E('style', {}, '@media(max-width:900px){.xray-mitm-status-strip,.xray-mitm-step-strip{grid-template-columns:repeat(2,minmax(0,1fr))!important}}' +
+			E('style', {}, '.xray-mitm-status-strip,.xray-mitm-step-strip{grid-template-columns:repeat(4,minmax(0,1fr))!important;overflow-wrap:anywhere}' +
+				'@media(max-width:900px){.xray-mitm-status-strip,.xray-mitm-step-strip{grid-template-columns:repeat(2,minmax(0,1fr))!important}}' +
 				'@media(max-width:520px){.xray-mitm-status-strip,.xray-mitm-step-strip{grid-template-columns:1fr!important}}'),
 			E('div', {
 				class: 'xray-mitm-status-strip',
-				style: 'display:grid!important;grid-template-columns:repeat(4,minmax(0,1fr))!important;' +
+				style: 'display:grid!important;' +
 					'align-items:stretch;gap:.7rem;width:100%;box-sizing:border-box;' +
 					'padding:.75rem;margin:1rem 0;border:1px solid var(--border-color-medium,#ccc);' +
 					'border-radius:.35rem;background:rgba(128,128,128,.12)'
@@ -1157,7 +1158,7 @@ return view.extend({
 			this.overviewStatusStrip(status, certificates, passwall),
 			E('div', {
 				class: 'xray-mitm-step-strip',
-				style: 'display:grid!important;grid-template-columns:repeat(4,minmax(0,1fr))!important;' +
+				style: 'display:grid!important;' +
 					'align-items:stretch;gap:.7rem;width:100%;box-sizing:border-box;' +
 					'padding:.75rem;margin:1rem 0;border:1px solid var(--border-color-medium,#ccc);' +
 					'border-radius:.35rem;background:rgba(128,128,128,.12)'
