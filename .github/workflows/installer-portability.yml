@@ -49,6 +49,6 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          url=https://github.com/duuuude/xray-mitm-openwrt/releases/download/v0.4.7/install.sh
+          url=https://github.com/duuuude/xray-mitm-openwrt/releases/download/v0.4.8/install.sh
           curl --proto '=https' --proto-redir '=https' -fsSL --retry 2 --max-time 30 "$url" -o "$RUNNER_TEMP/published.sh"
           python3 -B tests/check_published_installer.py "$url" "$RUNNER_TEMP/published.sh"

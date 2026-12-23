@@ -4,8 +4,8 @@ from pathlib import Path
 import sys
 
 ROOT = Path(__file__).resolve().parents[1]
-PUBLISHED_URL = "https://github.com/duuuude/xray-mitm-openwrt/releases/download/v0.4.7/install.sh"
-PUBLISHED_SHA256 = "48787b593b27697f01cf6f23c504c35e10e3ebcab76676972d222938517e949f"
+PUBLISHED_URL = "https://github.com/duuuude/xray-mitm-openwrt/releases/download/v0.4.8/install.sh"
+PUBLISHED_SHA256 = "0d04878d453d70aa401f322ae9362ab1fa1b7c268fc5fcc18986b1e35038f235"
 
 
 def download_clause(url):
