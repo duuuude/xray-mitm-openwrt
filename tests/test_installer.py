@@ -762,6 +762,31 @@ class InstallerTests(unittest.TestCase):
                             self.assertEqual(archive.extractfile(str(side).lstrip("/")).read(), original)
                     self.assertTrue(list(self.backup_dir.glob("*.tar.gz")))
 
+    def test_term_during_sidecar_restore_finishes_recovery(self):
+        side = self.config_file.with_suffix(".apk-new")
+        self.write_fake("cmp", """
+            import os, signal, sys
+            from pathlib import Path
+            dst = Path(sys.argv[-1])
+            marker = Path(os.environ["TERM_MARKER"])
+            if dst.name.startswith("xray-mitm.apk-new.") and not marker.exists():
+                marker.touch()
+                os.kill(os.getppid(), signal.SIGTERM)
+                sys.exit(1)
+            os.execv(os.environ["REAL_CMP"], sys.argv)
+        """)
+        side.write_bytes(b"pending")
+        side.chmod(0o600)
+        result = self.run_installer(extra_env={
+            "REAL_CMP": shutil.which("cmp"),
+            "TERM_MARKER": str(self.root / "sent"),
+            "FAKE_SIDECAR": "upgrade",
+        })
+        self.assertEqual(result.returncode, 143, result.stderr)
+        self.assertEqual(side.read_bytes(), b"pending")
+        self.assertEqual(side.stat().st_mode & 0o777, 0o600)
+        self.assertFalse(list(side.parent.glob("xray-mitm.apk-new.*")))
+
     def test_apk_keeps_first_pending_config(self):
         result = self.run_installer(extra_env={"FAKE_SIDECAR": "add"})
         self.assertEqual(result.returncode, 0, result.stderr)

@@ -119,12 +119,16 @@ sidecar_matches() {
 
 restore_sidecar() {
 	[ "$sidecar_armed" = 1 ] || return 0
-	sidecar_armed=0
-	sidecar_matches "$sidecar" && return 0
+	if sidecar_matches "$sidecar"; then
+		sidecar_armed=0
+		return 0
+	fi
 	[ ! -L "$sidecar" ] && { [ ! -e "$sidecar" ] || [ -f "$sidecar" ]; } || return 1
 	sidecar_tmp="$(mktemp "$sidecar.XXXXXX")" || return 1
 	if cp -p "$sidecar_copy" "$sidecar_tmp" && sidecar_matches "$sidecar_tmp" &&
 		mv -f "$sidecar_tmp" "$sidecar" && sidecar_matches "$sidecar"; then
+		sidecar_tmp=''
+		sidecar_armed=0
 		return 0
 	fi
 	rm -f "$sidecar_tmp"
@@ -133,7 +137,11 @@ restore_sidecar() {
 
 cleanup() {
 	status=$?
-	trap - EXIT HUP INT TERM
+	trap - EXIT
+	trap '' HUP INT TERM
+	if [ -n "$sidecar_tmp" ]; then
+		rm -f "$sidecar_tmp" || status=1
+	fi
 	if ! restore_sidecar; then
 		printf '%s\n' 'ERROR: Cannot restore .apk-new. Use the protected backup.' >&2
 		status=1
@@ -339,6 +347,7 @@ work_dir="$(mktemp -d "${TMPDIR:-/tmp}/xray-mitm-install.XXXXXX")"
 # Rollback is valid only after this invocation has captured its own snapshots.
 feed_state_changed=0
 sidecar_armed=0
+sidecar_tmp=''
 sidecar="$CONFIG_FILE.apk-new"
 sidecar_copy="$work_dir/original.apk-new"
 trap cleanup EXIT
@@ -552,7 +561,7 @@ else
 	fi
 fi
 feed_state_changed=0
-restore_sidecar || die 'Cannot restore .apk-new. Use the protected backup.'
+restore_sidecar || exit 1
 
 if [ "$PLATFORM_PACKAGE_MANAGER" = 'apk' ] && [ -r "$APK_WORLD" ]; then
 	grep -Eq '^xray-mitm($|[<>=~])' "$APK_WORLD" || \
