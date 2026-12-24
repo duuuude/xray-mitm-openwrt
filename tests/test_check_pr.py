@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import json
 import os
+from unittest.mock import patch
 import shutil
 import subprocess
 import tempfile
@@ -66,7 +67,12 @@ class CheckPrTests(unittest.TestCase):
         head: str | None = None,
         extra_env: dict[str, str] | None = None,
     ) -> subprocess.CompletedProcess[str]:
-        env = {key: value for key, value in os.environ.items() if not key.startswith("GITHUB_")}
+        # A parent workflow's gate policy and evidence destination belong to that run.
+        env = {
+            key: value for key, value in os.environ.items()
+            if not key.startswith("GITHUB_")
+            and key not in {"CHECK_PR_ALLOW_MANUAL_GATES", "PR_EVIDENCE_PATH"}
+        }
         if extra_env:
             env.update(extra_env)
         candidate = head or self.git("rev-parse", "HEAD")
@@ -266,6 +272,19 @@ class CheckPrTests(unittest.TestCase):
         self.assertNotEqual(result.returncode, 0)
         self.assertIn("Post-validation HEAD check: FAIL", result.stdout)
         self.assertIn("CHECK_PR_RESULT=FAILED", result.stdout)
+
+    def test_parent_workflow_cannot_relax_gates_or_receive_fixture_evidence(self) -> None:
+        head = self.commit_file("luci-app-xray-mitm/htdocs/example.js", "const example = 1;\n")
+        evidence = self.project.parent / "parent.json"
+        with patch.dict(os.environ, {
+            "CHECK_PR_ALLOW_MANUAL_GATES": "1",
+            "PR_EVIDENCE_PATH": str(evidence),
+        }):
+            result = self.run_check(head, {"NODE_BIN": "/path/that/does/not/exist"})
+
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("CHECK_PR_RESULT=BLOCKED", result.stdout)
+        self.assertFalse(evidence.exists())
 
     def test_frontend_changes_block_without_node_and_manual_gates(self) -> None:
         head = self.commit_file(
