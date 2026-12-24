@@ -136,6 +136,7 @@ class InstallerTests(unittest.TestCase):
                 handle.write(json.dumps(args) + "\\n")
 
             if args == ["update"] and os.environ.get("FAKE_APK_UPDATE_FAIL") == "1":
+                print(os.environ.get("FAKE_APK_ERROR", ""), file=sys.stderr)
                 raise SystemExit(1)
             if len(indexes) > 1 and os.environ.get("FAIL_DEP_INDEX") and args == ["update"]:
                 raise SystemExit(1)
@@ -682,6 +683,26 @@ class InstallerTests(unittest.TestCase):
         self.assertNotEqual(result.returncode, 0)
         self.assertEqual(self.apk_calls(), [["update"], PLAN[0]] * 2)
         self.assertFalse(self.installed_key.exists())
+
+    def test_apk_update_reports_only_supported_failure_categories(self) -> None:
+        cases = (
+            ("wget: timed out fetching private.invalid/key", "network transport"),
+            ("UNTRUSTED signature at private.invalid/feed", "trust verification"),
+            ("unsatisfiable constraints: secret-package", "dependency resolution"),
+            ("opaque private.invalid failure", "cause could not be determined"),
+        )
+        for raw, expected in cases:
+            with self.subTest(expected=expected):
+                result = self.run_installer(extra_env={
+                    "FAKE_APK_UPDATE_FAIL": "1", "FAKE_APK_ERROR": raw,
+                })
+                self.assertNotEqual(result.returncode, 0)
+                self.assertIn("project index refresh", result.stderr)
+                self.assertIn(expected, result.stderr)
+                self.assertNotIn("private.invalid", result.stderr)
+                self.assertFalse(self.installed_key.exists())
+                self.assertFalse(self.repository_file.exists())
+                self.assertFalse(self.keep_file.exists())
 
     def test_apk_update_failure_restores_previous_feed_and_world(self) -> None:
         self.installed_key.write_text("old key\n", encoding="utf-8")
