@@ -51,6 +51,19 @@ die() {
 	exit 1
 }
 
+apk_failure() {
+	stage="$1"
+	log="$2"
+	if grep -Eiq 'certificate verify failed|certificate verification failed|signature verification failed|bad signature|UNTRUSTED signature|unknown signing key' "$log"; then
+		die "APK $stage failed during trust verification. Check the signed feed and system time."
+	elif grep -Eiq 'timed out|timeout|connection refused|network unreachable|temporary failure in name resolution|could not resolve host|unexpected end of file|connection reset' "$log"; then
+		die "APK $stage failed during network transport. Check connectivity and retry later."
+	elif grep -Eiq 'unsatisfiable constraints|unable to select packages|no such package|missing dependency|breaks: world' "$log"; then
+		die "APK $stage failed during dependency resolution. Check the configured official feeds."
+	fi
+	die "APK $stage failed. The cause could not be determined from package-manager output."
+}
+
 download() {
 	url="$1"
 	destination="$2"
@@ -494,21 +507,27 @@ if [ "$PLATFORM_PACKAGE_MANAGER" = 'apk' ]; then
 		[ "$found" = 1 ]
 	}
 
-	if ! scoped_apk update; then
+	if ! {
+		scoped_apk update
+	} > "$work_dir/project-update.log" 2>&1; then
 		if restore_feed_state; then
 			feed_state_changed=0
-			die 'Project index download or signature verification failed; the previous feed state was restored.'
+			printf '%s\n' 'The previous feed state was restored.' >&2
+			apk_failure 'project index refresh' "$work_dir/project-update.log"
 		fi
 		die 'APK rejected the indexes and automatic rollback was incomplete; use the protected backup.'
 	fi
 	if ! can_resolve > "$work_dir/solve.log" 2>&1; then
 		say 'Checking official OpenWrt dependency feeds...'
 		if ! add_dependency_feeds; then
-			cat "$work_dir/solve.log" >&2
-			die 'Cannot resolve packages from the project alone. Check official OpenWrt dependency feeds.'
+			apk_failure 'package simulation' "$work_dir/solve.log"
 		fi
-		scoped_apk update || die 'Signed dependency index refresh failed. Check connectivity and repository signatures.'
-		can_resolve || die 'APK could not resolve the required packages. No installation attempted.'
+		if ! {
+			scoped_apk update
+		} > "$work_dir/dependency-update.log" 2>&1; then
+			apk_failure 'dependency index refresh' "$work_dir/dependency-update.log"
+		fi
+		can_resolve > "$work_dir/dependency-solve.log" 2>&1 || apk_failure 'package simulation' "$work_dir/dependency-solve.log"
 	fi
 
 	say 'Installing or updating xray-mitm and its LuCI page...'
