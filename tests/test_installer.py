@@ -8,6 +8,7 @@ import json
 import os
 import shutil
 import subprocess
+import tarfile
 import tempfile
 import textwrap
 import unittest
@@ -142,6 +143,15 @@ class InstallerTests(unittest.TestCase):
                 if os.environ.get("UNRESOLVED") or (len(indexes) == 1 and os.environ.get("NEED_DEPS")):
                     raise SystemExit(1)
                 raise SystemExit(0)
+            if args[0] in ("add", "upgrade") and os.environ.get("FAKE_SIDECAR") == args[0]:
+                side = Path(os.environ["XRAY_MITM_CONFIG_FILE"] + ".apk-new")
+                if side.exists():
+                    side.unlink()
+                if os.environ.get("SIDE_DIRECTORY"):
+                    side.mkdir()
+                elif not os.environ.get("SIDE_DELETE"):
+                    side.write_bytes(b"new default")
+                    side.chmod(0o644)
             if args[:1] == ["add"] and os.environ.get("FAKE_APK_ADD_FAIL") == "1":
                 raise SystemExit(1)
             if args[:1] == ["upgrade"] and os.environ.get("FAKE_APK_UPGRADE_FAIL") == "1":
@@ -729,6 +739,47 @@ class InstallerTests(unittest.TestCase):
         self.assertFalse(self.repository_file.exists())
         self.assertFalse(self.keep_file.exists())
         self.assertEqual(self.world_file.read_text(), previous_world)
+
+    def test_apk_preserves_pending_config_on_success_and_failure(self):
+        side = self.config_file.with_suffix(".apk-new")
+        original = b"private pending bytes\x00"
+        side.write_bytes(original)
+        side.chmod(0o600)
+        for action in ("add", "upgrade"):
+            for fail in (False, True):
+                with self.subTest(action=action, fail=fail):
+                    result = self.run_installer(extra_env={
+                        "FAKE_SIDECAR": action,
+                        f"FAKE_APK_{action.upper()}_FAIL": str(int(fail)),
+                        "SIDE_DELETE": "1" if fail else "",
+                    })
+                    self.assertEqual(result.returncode == 0, not fail, result.stderr)
+                    self.assertNotIn("private pending", result.stdout + result.stderr)
+                    self.assertEqual(side.read_bytes(), original)
+                    self.assertEqual(side.stat().st_mode & 0o777, 0o600)
+                    for backup in self.backup_dir.glob("*.tar.gz"):
+                        with tarfile.open(backup) as archive:
+                            self.assertEqual(archive.extractfile(str(side).lstrip("/")).read(), original)
+                    self.assertTrue(list(self.backup_dir.glob("*.tar.gz")))
+
+    def test_apk_keeps_first_pending_config(self):
+        result = self.run_installer(extra_env={"FAKE_SIDECAR": "add"})
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(self.config_file.with_suffix(".apk-new").read_bytes(), b"new default")
+
+    def test_apk_refuses_dangling_pending_link_before_changes(self):
+        self.config_file.with_suffix(".apk-new").symlink_to(self.root / "missing")
+        result = self.run_installer()
+        self.assertNotEqual(result.returncode, 0)
+        self.assertEqual(self.apk_calls(), [])
+
+    def test_apk_restore_failure_blocks_success_and_retains_backup(self):
+        self.config_file.with_suffix(".apk-new").write_bytes(b"pending")
+        result = self.run_installer(extra_env={"FAKE_SIDECAR": "upgrade", "SIDE_DIRECTORY": "1"})
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("Cannot restore .apk-new", result.stderr)
+        self.assertNotIn("installation/update complete", result.stdout)
+        self.assertTrue(list(self.backup_dir.glob("*.tar.gz")))
 
     def test_backup_is_private_and_contains_existing_state(self) -> None:
         self.config_file.write_text("config service 'main'\n", encoding="utf-8")

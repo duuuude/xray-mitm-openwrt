@@ -106,9 +106,38 @@ validate_https_url() {
 	esac
 }
 
+# APK may replace an earlier pending configuration during either package write.
+sidecar_metadata() {
+	stat -c '%h:%u:%g:%a' "$1" 2>/dev/null || stat -f '%l:%u:%g:%Lp' "$1"
+}
+
+sidecar_matches() {
+	[ ! -L "$1" ] && [ -f "$1" ] &&
+		[ "$(sidecar_metadata "$1")" = "$sidecar_original" ] &&
+		cmp -s "$sidecar_copy" "$1"
+}
+
+restore_sidecar() {
+	[ "$sidecar_armed" = 1 ] || return 0
+	sidecar_armed=0
+	sidecar_matches "$sidecar" && return 0
+	[ ! -L "$sidecar" ] && { [ ! -e "$sidecar" ] || [ -f "$sidecar" ]; } || return 1
+	sidecar_tmp="$(mktemp "$sidecar.XXXXXX")" || return 1
+	if cp -p "$sidecar_copy" "$sidecar_tmp" && sidecar_matches "$sidecar_tmp" &&
+		mv -f "$sidecar_tmp" "$sidecar" && sidecar_matches "$sidecar"; then
+		return 0
+	fi
+	rm -f "$sidecar_tmp"
+	return 1
+}
+
 cleanup() {
 	status=$?
 	trap - EXIT HUP INT TERM
+	if ! restore_sidecar; then
+		printf '%s\n' 'ERROR: Cannot restore .apk-new. Use the protected backup.' >&2
+		status=1
+	fi
 	if [ "${feed_state_changed:-0}" = '1' ]; then
 		if ! restore_feed_state; then
 			printf 'ERROR: automatic feed rollback was incomplete. Use the protected backup.\n' >&2
@@ -309,6 +338,9 @@ umask 077
 work_dir="$(mktemp -d "${TMPDIR:-/tmp}/xray-mitm-install.XXXXXX")"
 # Rollback is valid only after this invocation has captured its own snapshots.
 feed_state_changed=0
+sidecar_armed=0
+sidecar="$CONFIG_FILE.apk-new"
+sidecar_copy="$work_dir/original.apk-new"
 trap cleanup EXIT
 trap 'exit 129' HUP
 trap 'exit 130' INT
@@ -360,8 +392,23 @@ done
 if [ "$PLATFORM_PACKAGE_MANAGER" = 'apk' ] && [ -e "$APK_WORLD" ]; then
 	set -- "$@" "$APK_WORLD"
 fi
+if [ "$PLATFORM_PACKAGE_MANAGER" = apk ] && { [ -e "$sidecar" ] || [ -L "$sidecar" ]; }; then
+	[ ! -L "$sidecar" ] && [ -f "$sidecar" ] || die 'Unsafe .apk-new file type.'
+	sidecar_original="$(sidecar_metadata "$sidecar")" || die 'Cannot inspect .apk-new.'
+	case "$sidecar_original" in
+		1:*) ;;
+		*) die 'Cannot preserve a linked .apk-new file.' ;;
+	esac
+	cp -p "$sidecar" "$sidecar_copy"
+	sidecar_matches "$sidecar" || die 'Cannot snapshot .apk-new.'
+	set -- "$@" "$sidecar"
+fi
 if [ "$#" -gt 0 ]; then
 	tar -czf "$backup_file" "$@"
+	if [ -f "$sidecar_copy" ]; then
+		tar -xzOf "$backup_file" "${sidecar#/}" > "$work_dir/archive-sidecar"
+		cmp -s "$sidecar_copy" "$work_dir/archive-sidecar" || die 'Backup verification failed for .apk-new.'
+	fi
 	chmod 0600 "$backup_file"
 	say "Protected backup: $backup_file"
 fi
@@ -456,6 +503,12 @@ if [ "$PLATFORM_PACKAGE_MANAGER" = 'apk' ]; then
 	fi
 
 	say 'Installing or updating xray-mitm and its LuCI page...'
+	if [ -f "$sidecar_copy" ]; then
+		sidecar_matches "$sidecar" || die '.apk-new changed during preparation.'
+		sidecar_armed=1
+	elif [ -e "$sidecar" ] || [ -L "$sidecar" ]; then
+		die '.apk-new appeared during preparation.'
+	fi
 	if ! scoped_apk add xray-mitm luci-app-xray-mitm; then
 		if restore_feed_state; then
 			feed_state_changed=0
@@ -499,6 +552,7 @@ else
 	fi
 fi
 feed_state_changed=0
+restore_sidecar || die 'Cannot restore .apk-new. Use the protected backup.'
 
 if [ "$PLATFORM_PACKAGE_MANAGER" = 'apk' ] && [ -r "$APK_WORLD" ]; then
 	grep -Eq '^xray-mitm($|[<>=~])' "$APK_WORLD" || \
