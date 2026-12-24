@@ -7,6 +7,19 @@ versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [0.4.9] - 2026-12-24
+
+### Fixed
+
+- Preserve an existing pending `.apk-new` configuration through signed APK installs and upgrades, including a protected backup and verified recovery after package writes.
+- Identify the failed APK stage and report supported transport, trust and dependency causes without exposing raw package-manager output.
+- Keep pull-request fixture tests independent of the hosting workflow's manual gate and evidence settings.
+
+### Compatibility
+
+- Isolated OpenWrt 25.12.7 tests covered fresh and repeat installs plus upgrades using synthetic state. The published build target remains 25.12.5 pending a coordinated target change.
+- No 25.12.7 hardware or browser validation is claimed.
+
 ## [0.4.8] - 2026-12-22
 
 ### Fixed
@@ -270,7 +283,8 @@ versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - LuCI service, certificate lifecycle, health-check, and optional PassWall2 controls.
 - English and Persian installation and operating instructions.
 
-[Unreleased]: https://github.com/duuuude/xray-mitm-openwrt/compare/v0.4.8...HEAD
+[Unreleased]: https://github.com/duuuude/xray-mitm-openwrt/compare/v0.4.9...HEAD
+[0.4.9]: https://github.com/duuuude/xray-mitm-openwrt/compare/v0.4.8...v0.4.9
 [0.4.8]: https://github.com/duuuude/xray-mitm-openwrt/compare/v0.4.7...v0.4.8
 [0.4.7]: https://github.com/duuuude/xray-mitm-openwrt/compare/v0.4.6...v0.4.7
 [0.4.6]: https://github.com/duuuude/xray-mitm-openwrt/compare/v0.4.5...v0.4.6
