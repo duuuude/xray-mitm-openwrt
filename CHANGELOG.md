@@ -7,6 +7,18 @@ versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [0.4.10] - 2026-12-26
+
+### Fixed
+
+- Use a private temporary JSON file for certificate validation so Xray 26.11.9 can read the candidate during setup.
+- Use Fastly's published IPv4 and IPv6 ranges in the default Xray rules so fresh setup works with stock OpenWrt geodata that lacks `geoip:fastly`.
+
+### Compatibility
+
+- Existing configurations retain their routing rules. The optional PassWall2 selector still depends on its own geodata.
+- Isolated OpenWrt 25.12.5 tests covered fresh setup and restart with stock Xray and geodata, both without PassWall2 and with a disabled configuration fixture.
+
 ## [0.4.9] - 2026-12-24
 
 ### Fixed
@@ -283,7 +295,8 @@ versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - LuCI service, certificate lifecycle, health-check, and optional PassWall2 controls.
 - English and Persian installation and operating instructions.
 
-[Unreleased]: https://github.com/duuuude/xray-mitm-openwrt/compare/v0.4.9...HEAD
+[Unreleased]: https://github.com/duuuude/xray-mitm-openwrt/compare/v0.4.10...HEAD
+[0.4.10]: https://github.com/duuuude/xray-mitm-openwrt/compare/v0.4.9...v0.4.10
 [0.4.9]: https://github.com/duuuude/xray-mitm-openwrt/compare/v0.4.8...v0.4.9
 [0.4.8]: https://github.com/duuuude/xray-mitm-openwrt/compare/v0.4.7...v0.4.8
 [0.4.7]: https://github.com/duuuude/xray-mitm-openwrt/compare/v0.4.6...v0.4.7

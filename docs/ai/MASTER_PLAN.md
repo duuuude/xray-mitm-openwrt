@@ -11,8 +11,8 @@ The authoritative source is:
 
 - Repository: `https://github.com/duuuude/xray-mitm-openwrt.git`
 - Public branch: `main`
-- Review/audit baseline: `88deee7482c06993bcb328b59f44f1dcdca0e310`, observed
-  on main after PR #118 on 2026-12-26.
+- Review/audit baseline: `b05c6c9f447c34427ee9bcc441a9aefeef41877f`, observed
+  on main after PR #120 on 2026-12-26.
 - Published package baseline: [v0.4.9](https://github.com/duuuude/xray-mitm-openwrt/releases/tag/v0.4.9),
   `0.4.9-r1`, for OpenWrt 25.12/APK.
 - Canonical clone root: `<repo-root>`
@@ -79,6 +79,16 @@ substitution in the test container, Xray started and restarted on
 The published default still fails this setup test. The fixture covered
 disabled configuration only. Installed PassWall2 and live traffic remain
 outside this evidence.
+
+### Startup fixes merged for the v0.4.10 candidate
+
+[PR #120](https://github.com/duuuude/xray-mitm-openwrt/pull/120) fixed
+both setup failures. The helper now validates a private temporary `config.json`.
+The default uses Fastly's published prefixes in both IP rules. The reviewed
+[APK build](https://github.com/duuuude/xray-mitm-openwrt/actions/runs/51963294136)
+passed fresh setup, certificate validation and restart on isolated OpenWrt
+25.12.5 with unchanged stock geodata. The tests covered absent PassWall2 and a
+disabled UCI fixture. The v0.4.10 candidate needs its own package evidence.
 
 ## Previous milestone — v0.4.8 published on 2026-12-23
 
@@ -744,14 +754,10 @@ matrix or clearly label manual inputs as unsupported experiments.
 
 ### Priorities after v0.4.9
 
-1. **Restore fresh setup.** Validate candidate certificates using a private
-   temporary directory and a JSON filename compatible with OpenWrt BusyBox.
-   Verify cleanup, permissions and rejection of invalid candidates.
-2. **Resolve the Fastly data dependency.** Check the exact stock datasets
-   and preserve routing intent. Test the packaged default with real Xray
-   and stock assets. Verify startup and restart with PassWall2 absent and
-   with an installed but disabled integration. Keep existing user settings.
-3. **Clarify incomplete upgrades.** Report the actual installed pair after
+1. **Qualify v0.4.10.** Repeat the isolated setup checks with the release
+   candidate. Check the installed but disabled PassWall2 integration separately
+   and preserve existing user settings.
+2. **Clarify incomplete upgrades.** Report the actual installed pair after
    failed package operations. Distinguish recovered feed settings from
    package versions. Cover mixed versions, completed writes and safe retries.
 
@@ -1050,8 +1056,8 @@ A documentation milestone does not itself initiate this release sequence.
 
 ## Recommended next state change
 
-Start with the certificate validation filename and reproduce both setup
-errors against the stock OpenWrt packages. Use the [priority list](#priority-order-and-pr-discipline)
+Verify the v0.4.10 candidate against stock OpenWrt packages.
+Use the [priority list](#priority-order-and-pr-discipline)
 to track the follow-up work. Keep the production pins unchanged.
 
 Refresh the roadmap guard before selecting subsequent work. Reconcile new
