@@ -9,8 +9,10 @@ XRAY_MITM_LIBEXEC="${XRAY_MITM_LIBEXEC:-${XRAY_MITM_TEST_ROOT:-}/usr/libexec/xra
 XRAY_BIN="${XRAY_MITM_ROOT}/usr/bin/xray"
 
 cleanup_tmp=""
+validation_dir=""
 cleanup() {
 	[ -n "$cleanup_tmp" ] && rm -f "$cleanup_tmp"
+	[ -n "$validation_dir" ] && rmdir "$validation_dir"
 }
 trap cleanup EXIT
 trap 'exit 129' HUP
@@ -46,13 +48,16 @@ validate_with_cert() {
 	[ -s "$XRAY_MITM_CONFIG" ] || xray_mitm_die "configuration is not installed"
 
 	umask 077
-	tmp="$(mktemp /tmp/xray-mitm-config.XXXXXX)" || xray_mitm_die "cannot create validation file"
+	# Xray checks the extension even with -format=json. BusyBox mktemp
+	# requires the template to end in Xs, so create a private directory.
+	validation_dir="$(mktemp -d /tmp/xray-mitm-config.XXXXXX)" || xray_mitm_die "cannot create validation directory"
+	tmp="$validation_dir/config.json"
 	cleanup_tmp="$tmp"
 	sed \
 		-e "s#/etc/xray-mitm/mycert\\.crt#$cert#g" \
 		-e "s#/etc/xray-mitm/mycert\\.key#$key#g" \
 		"$XRAY_MITM_CONFIG" >"$tmp" || xray_mitm_die "cannot prepare candidate validation"
-	chmod 0600 "$tmp"
+	chmod 0600 "$tmp" || xray_mitm_die "cannot secure validation file"
 	run_validation "$tmp"
 }
 
