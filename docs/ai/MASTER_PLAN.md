@@ -1,6 +1,6 @@
 # Xray MITM OpenWrt — Master Plan
 
-Milestone roadmap last audited on 2026-12-23.
+Milestone roadmap last audited on 2026-12-26.
 
 This plan is based on the actual canonical repository, not on an earlier plan
 or historical checkout.
@@ -11,10 +11,10 @@ The authoritative source is:
 
 - Repository: `https://github.com/duuuude/xray-mitm-openwrt.git`
 - Public branch: `main`
-- Review/audit baseline: `4bfe46ed5174accb6a729f9d0cb9d5df9a7afd4b`, observed
-  on main after PR #112 on 2026-12-23.
-- Published package baseline: [v0.4.8](https://github.com/duuuude/xray-mitm-openwrt/releases/tag/v0.4.8),
-  `0.4.8-r1`, for OpenWrt 25.12/APK.
+- Review/audit baseline: `88deee7482c06993bcb328b59f44f1dcdca0e310`, observed
+  on main after PR #118 on 2026-12-26.
+- Published package baseline: [v0.4.9](https://github.com/duuuude/xray-mitm-openwrt/releases/tag/v0.4.9),
+  `0.4.9-r1`, for OpenWrt 25.12/APK.
 - Canonical clone root: `<repo-root>`
 - Temporary task worktrees: `<workspace-root>/worktrees/`
 
@@ -27,9 +27,61 @@ Use one canonical clone for repository work and create isolated task worktrees
 only under `<workspace-root>/worktrees/`. Any destructive cleanup must follow
 the safety rules in `AGENTS.md`; ambiguous work is not removed automatically.
 
-## Current milestone — v0.4.8 published on 2026-12-23
+## Current milestone — v0.4.9 published on 2026-12-24
 
-[Next priorities for v0.4.9](#priority-order-and-pr-discipline) are proposals.
+[PR #113](https://github.com/duuuude/xray-mitm-openwrt/pull/113) set the
+compatibility and installer priorities. The isolated 25.12.7 assessment
+exposed a pending configuration overwrite. PR #114 isolated CI fixture
+settings, PR #115 protected the existing `.apk-new`, and PR #116 added
+stage-specific installer diagnostics. The 25.12.7 SDK and upgrade tests
+used disposable higher versions. The production target remains 25.12.5.
+
+[PR #117](https://github.com/duuuude/xray-mitm-openwrt/pull/117) prepared
+the release at `5f30f8542053ba1775e223056eb1a0f85b0819e1`. The
+[APK build](https://github.com/duuuude/xray-mitm-openwrt/actions/runs/51594576915)
+and [signed publisher](https://github.com/duuuude/xray-mitm-openwrt/actions/runs/51619786581)
+passed. Both public APKs matched the build. The live index verified with
+the project key, and the installer matched the signed tag. [PR #118](https://github.com/duuuude/xray-mitm-openwrt/pull/118)
+updated both guides. All six commands matched the release download.
+Windows, Linux and macOS checks passed after a macOS queue cancellation.
+Fresh and repeat installations passed on isolated 25.12.5 using a local
+mirror, first with wget fallback and then curl.
+
+### Isolated upgrade and startup findings — 2026-12-26
+
+Each ARM64 OpenWrt 25.12.5 container started with signed v0.4.8 packages,
+an edited UCI configuration and an existing mode-0600 `.apk-new`. The
+public v0.4.9 installer ran against a loopback mirror of the signed feed.
+A test wrapper returned errors at selected APK stages. All five failures
+preserved both files, the pending file ownership and mode, and original
+bytes in a mode-0600 backup. The project key, repository list, keep file
+and APK world matched their starting state.
+
+| Injected failure | Installed core | Installed LuCI |
+| --- | --- | --- |
+| Before index refresh, add or upgrade (three runs) | v0.4.8 | v0.4.8 |
+| After a real core-only upgrade | v0.4.9 | v0.4.8 |
+| After a real upgrade of both packages | v0.4.9 | v0.4.9 |
+
+Feed recovery leaves completed package writes in place. A second installer
+run in each post-write case converged on the v0.4.9 pair with both files
+intact. The core-only case simulated a partial transaction using a separate
+core upgrade. It did not interrupt a running APK process.
+
+Fresh provisioning after a successful upgrade failed in both the absent
+PassWall2 case and a synthetic disabled UCI configuration. Xray 26.11.9
+rejected the temporary certificate validation file because its name lacked
+a JSON extension. A disposable test using a private directory and
+`config.json` reached a second error. The stock `v2ray-geoip` package
+`202610050438-r1` could not resolve `geoip:fastly`. With a synthetic rule
+substitution in the test container, Xray started and restarted on
+`127.0.0.1:10808` in both cases. The disabled UCI fixture stayed intact.
+The published default still fails this setup test. The fixture covered
+disabled configuration only. Installed PassWall2 and live traffic remain
+outside this evidence.
+
+## Previous milestone — v0.4.8 published on 2026-12-23
+
 The public installation path remains OpenWrt 25.12.x with APK.
 
 - [PR #111](https://github.com/duuuude/xray-mitm-openwrt/pull/111) fixed
@@ -636,7 +688,7 @@ owner-approved merge before selecting another PR.
 
 ### Completed publication and future owner gates
 
-Keep both guides and the public asset check pinned to v0.4.8 until a
+Keep both guides and the public asset check pinned to v0.4.9 until a
 subsequent approved release has been published and verified. Preserve the
 existing release assets and tags.
 
@@ -659,10 +711,10 @@ The approved compatibility initiative is documented in
 using OPKG/IPK and official 25.12.x using APK. The public 25.12 contract stays
 in force while 24.10 remains a legacy test target.
 
-- 24.10.8 and 25.12.5 are the recorded SDK baselines. Assess
-  [OpenWrt 25.12.7](https://lists.openwrt.org/pipermail/openwrt-announce/2026-December/000092.html)
-  following its security fixes. Verify SDK availability, package dependencies
-  and test results before proposing a change to the build or publisher pins.
+- 24.10.8 and 25.12.5 remain the SDK baselines. The isolated 25.12.7
+  comparison covered builds, dependencies, installs, upgrades and LuCI
+  registration. Qualify any proposed build and publisher pin change
+  separately against the actual release pair.
 - The first 24.10 target is `aarch64_cortex-a53`, matching the physical lab
   router. A generic SDK build alone cannot establish hardware behavior.
 - Existing 25.12 APK packaging, signed-feed trust, installer behavior, and
@@ -690,26 +742,18 @@ matrix or clearly label manual inputs as unsupported experiments.
 
 ## Priority order and PR discipline
 
-### Proposed v0.4.9 priorities
+### Priorities after v0.4.9
 
-1. **Check the supported platform first.** Compare the pinned 25.12.5 SDK
-   with [25.12.7](https://lists.openwrt.org/pipermail/openwrt-announce/2026-December/000092.html)
-   in isolation. Record SDK image availability and digest, dependency resolution,
-   core and LuCI package builds and LuCI registration. Test fresh install, upgrade from
-   v0.4.8 and repeat installation with synthetic state. Report any differences
-   before proposing a coordinated build and publisher pin change.
-2. **Make installer failures actionable.** The installer groups index download
-   and signature failures in one message. Identify the failed stage and report
-   transport, trust or dependency errors only when evidence permits. Retain
-   an explicit unknown cause for ambiguous package-manager output. Cover
-   timeouts, truncated downloads, bad signatures and missing dependencies
-   in isolated fixtures. Verify that failed preflight leaves package selection
-   and feed settings intact and never exposes private URLs or credentials.
-3. **Prove preservation during upgrades.** Start with an edited configuration
-   and an existing `.apk-new`. Compare both before and after repeat installs
-   and injected failures. Record package versions separately from feed recovery.
-   Exercise standalone operation with PassWall2 absent and disabled before
-   optional active integration. Require a separate decision for device tests.
+1. **Restore fresh setup.** Validate candidate certificates using a private
+   temporary directory and a JSON filename compatible with OpenWrt BusyBox.
+   Verify cleanup, permissions and rejection of invalid candidates.
+2. **Resolve the Fastly data dependency.** Check the exact stock datasets
+   and preserve routing intent. Test the packaged default with real Xray
+   and stock assets. Verify startup and restart with PassWall2 absent and
+   with an installed but disabled integration. Keep existing user settings.
+3. **Clarify incomplete upgrades.** Report the actual installed pair after
+   failed package operations. Distinguish recovered feed settings from
+   package versions. Cover mixed versions, completed writes and safe retries.
 
 ### Backlog and scope decisions
 
@@ -1006,11 +1050,9 @@ A documentation milestone does not itself initiate this release sequence.
 
 ## Recommended next state change
 
-Start with an isolated 25.12.7 compatibility assessment against the published
-v0.4.8 baseline. Use the [priority list](#priority-order-and-pr-discipline)
-to record pass, failure or missing evidence for each comparison. Keep the
-production pins unchanged during assessment. If the SDK is unavailable,
-record that blocker and proceed with offline installer diagnostics.
+Start with the certificate validation filename and reproduce both setup
+errors against the stock OpenWrt packages. Use the [priority list](#priority-order-and-pr-discipline)
+to track the follow-up work. Keep the production pins unchanged.
 
 Refresh the roadmap guard before selecting subsequent work. Reconcile new
 milestones without repeating completed release or review tasks.
