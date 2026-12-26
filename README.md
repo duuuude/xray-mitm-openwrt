@@ -1,6 +1,6 @@
 # Xray MITM Domain Fronting for OpenWrt
 
-**Version:** `v0.4.8` · **Instructions:** English | [فارسی](README.fa.md) · **Project:** [Changelog](CHANGELOG.md) | [Contributing](CONTRIBUTING.md)
+**Version:** `v0.4.9` · **Instructions:** English | [فارسی](README.fa.md) · **Project:** [Changelog](CHANGELOG.md) | [Contributing](CONTRIBUTING.md)
 
 This project adds a standalone Xray MITM-DomainFronting service, a LuCI dashboard, and optional PassWall2 routing to official OpenWrt 25.12 APK-based routers.
 
@@ -36,31 +36,31 @@ For most users:
 
 The same command is used for a first installation and later updates. Replace `192.168.1.1` if your router uses another address.
 
-These commands verify the v0.4.8 installer. It uses the signed project feed and checks official OpenWrt feeds only when needed for dependencies. If the checksum fails, stop and check the published command. Never skip verification.
+These commands verify the v0.4.9 installer. It uses the signed project feed and checks official OpenWrt feeds only when needed for dependencies. If the checksum fails, stop and check the published command. Never skip verification.
 
 The router tries `curl` first. If it is unavailable or the download fails, the router removes any partial file and tries `wget` with the same URL. A checksum mismatch stops installation immediately.
 
 **macOS / Linux (Terminal)**
 
 ```sh
-ssh root@192.168.1.1 '(d=$(mktemp -d /tmp/xray-bootstrap.XXXXXX) || exit 1; cd $d || exit 1; u=https://github.com/duuuude/xray-mitm-openwrt/releases/download/v0.4.8/install.sh; ({ curl -q -fsSL --proto =https --proto-redir =https --max-time 90 -o install.sh $u || { rm -f install.sh && wget -T 30 -O install.sh $u; }; } && { test x$(sha256sum install.sh | cut -c1-64) = x0d04878d453d70aa401f322ae9362ab1fa1b7c268fc5fcc18986b1e35038f235 || { echo Installer checksum mismatch >&2; exit 1; }; } && sh install.sh); rc=$?; rm -f install.sh; cd /; rmdir $d; exit $rc)'
+ssh root@192.168.1.1 '(d=$(mktemp -d /tmp/xray-bootstrap.XXXXXX) || exit 1; cd $d || exit 1; u=https://github.com/duuuude/xray-mitm-openwrt/releases/download/v0.4.9/install.sh; ({ curl -q -fsSL --proto =https --proto-redir =https --max-time 90 -o install.sh $u || { rm -f install.sh && wget -T 30 -O install.sh $u; }; } && { test x$(sha256sum install.sh | cut -c1-64) = x74d8cf0d646f3eae1d7ec4336b9f758f0fb88fb1cbbca629421b6509a355095a || { echo Installer checksum mismatch >&2; exit 1; }; } && sh install.sh); rc=$?; rm -f install.sh; cd /; rmdir $d; exit $rc)'
 ```
 
 **Windows (PowerShell)**
 
 ```powershell
-ssh.exe root@192.168.1.1 '(d=$(mktemp -d /tmp/xray-bootstrap.XXXXXX) || exit 1; cd $d || exit 1; u=https://github.com/duuuude/xray-mitm-openwrt/releases/download/v0.4.8/install.sh; ({ curl -q -fsSL --proto =https --proto-redir =https --max-time 90 -o install.sh $u || { rm -f install.sh && wget -T 30 -O install.sh $u; }; } && { test x$(sha256sum install.sh | cut -c1-64) = x0d04878d453d70aa401f322ae9362ab1fa1b7c268fc5fcc18986b1e35038f235 || { echo Installer checksum mismatch >&2; exit 1; }; } && sh install.sh); rc=$?; rm -f install.sh; cd /; rmdir $d; exit $rc)'
+ssh.exe root@192.168.1.1 '(d=$(mktemp -d /tmp/xray-bootstrap.XXXXXX) || exit 1; cd $d || exit 1; u=https://github.com/duuuude/xray-mitm-openwrt/releases/download/v0.4.9/install.sh; ({ curl -q -fsSL --proto =https --proto-redir =https --max-time 90 -o install.sh $u || { rm -f install.sh && wget -T 30 -O install.sh $u; }; } && { test x$(sha256sum install.sh | cut -c1-64) = x74d8cf0d646f3eae1d7ec4336b9f758f0fb88fb1cbbca629421b6509a355095a || { echo Installer checksum mismatch >&2; exit 1; }; } && sh install.sh); rc=$?; rm -f install.sh; cd /; rmdir $d; exit $rc)'
 ```
 
 **ROUTER** if you are already connected through SSH:
 
 ```sh
-(d=$(mktemp -d /tmp/xray-bootstrap.XXXXXX) || exit 1; cd $d || exit 1; u=https://github.com/duuuude/xray-mitm-openwrt/releases/download/v0.4.8/install.sh; ({ curl -q -fsSL --proto =https --proto-redir =https --max-time 90 -o install.sh $u || { rm -f install.sh && wget -T 30 -O install.sh $u; }; } && { test x$(sha256sum install.sh | cut -c1-64) = x0d04878d453d70aa401f322ae9362ab1fa1b7c268fc5fcc18986b1e35038f235 || { echo Installer checksum mismatch >&2; exit 1; }; } && sh install.sh); rc=$?; rm -f install.sh; cd /; rmdir $d; exit $rc)
+(d=$(mktemp -d /tmp/xray-bootstrap.XXXXXX) || exit 1; cd $d || exit 1; u=https://github.com/duuuude/xray-mitm-openwrt/releases/download/v0.4.9/install.sh; ({ curl -q -fsSL --proto =https --proto-redir =https --max-time 90 -o install.sh $u || { rm -f install.sh && wget -T 30 -O install.sh $u; }; } && { test x$(sha256sum install.sh | cut -c1-64) = x74d8cf0d646f3eae1d7ec4336b9f758f0fb88fb1cbbca629421b6509a355095a || { echo Installer checksum mismatch >&2; exit 1; }; } && sh install.sh); rc=$?; rm -f install.sh; cd /; rmdir $d; exit $rc)
 ```
 
 The installer detects the OpenWrt release and package manager, verifies the installer checksum and signed feed, creates a protected backup, and updates only the project packages. It keeps the three newest project backups and leaves unrelated files in the backup directory untouched. It does not install PassWall2, create a certificate, start MITM, or change routing.
 
-The pinned installer SHA-256 is `0d04878d453d70aa401f322ae9362ab1fa1b7c268fc5fcc18986b1e35038f235`.
+The pinned installer SHA-256 is `74d8cf0d646f3eae1d7ec4336b9f758f0fb88fb1cbbca629421b6509a355095a`.
 
 When it finishes, open LuCI over **HTTPS** at **Services → MITM Domain Fronting**.
 
