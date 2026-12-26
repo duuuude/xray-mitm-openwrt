@@ -3,7 +3,11 @@
 
 from __future__ import annotations
 
+import ipaddress
 import json
+import os
+import subprocess
+import tempfile
 import unittest
 from pathlib import Path
 
@@ -80,6 +84,20 @@ class PackagedConfigTests(unittest.TestCase):
         self.assertIn('"geosite:meta"', serialized)
         self.assertIn('"geosite:fastly"', serialized)
 
+    def test_fastly_ip_rules_use_valid_matching_prefixes(self) -> None:
+        self.assertNotIn("geoip:fastly", SAMPLE.read_text(encoding="utf-8"))
+        repack = next(rule for rule in self.routing_rules
+                      if rule["outboundTag"] == "tls-repack-fastly" and "ip" in rule)
+        redirect = next(rule for rule in self.routing_rules
+                        if rule["outboundTag"] == "redirect-out-h211" and "ip" in rule)
+        self.assertEqual(repack["inboundTag"], ["tls-decrypt-h211"])
+        self.assertEqual((redirect["network"], redirect["port"]), ("tcp", 443))
+        self.assertEqual(repack["ip"], redirect["ip"])
+        networks = [ipaddress.ip_network(value) for value in repack["ip"]]
+        self.assertEqual({network.version for network in networks}, {4, 6})
+        self.assertTrue(any(ipaddress.ip_address("151.101.1.1") in n for n in networks))
+        self.assertFalse(any(ipaddress.ip_address("192.168.1.1") in n for n in networks))
+
     def test_no_private_key_material_is_embedded(self) -> None:
         for key, value in walk(self.config):
             if key == "keyFile":
@@ -87,6 +105,47 @@ class PackagedConfigTests(unittest.TestCase):
             if isinstance(value, str):
                 self.assertNotIn("BEGIN ", value)
                 self.assertNotIn("0x76a768", value)
+
+
+class CandidateValidationTests(unittest.TestCase):
+    def test_private_json_and_cleanup_on_success_and_rejection(self):
+        helpers = PROJECT / "xray-mitm/files/usr/libexec/xray-mitm"
+        with tempfile.TemporaryDirectory(dir="/tmp") as directory:
+            root = Path(directory)
+            slot = root / "etc/xray-mitm/ca/slots/test"
+            slot.mkdir(parents=True)
+            cert, key = slot / "mycert.crt", slot / "mycert.key"
+            cert.write_text("fixture")
+            key.write_text("fixture")
+            active = root / "etc/xray-mitm/config.json"
+            active.write_bytes(SAMPLE.read_bytes())
+            (root / "usr/bin").mkdir(parents=True)
+            (root / "usr/share/v2ray").mkdir(parents=True)
+            uci = root / "usr/bin/uci"
+            uci.write_text('#!/bin/sh\necho "$XRAY_MITM_TEST_ROOT/usr/share/v2ray"\n')
+            uci.chmod(0o700)
+            xray = root / "usr/bin/xray"
+            xray.write_text("""#!/bin/sh
+set -eu
+printf '%s' "$5" > "$XRAY_MITM_TEST_ROOT/seen"
+test "${5##*/}" = config.json
+test "$(ls -ld "${5%/*}" | cut -c1-10)" = drwx------
+test "$(ls -ld "$5" | cut -c1-10)" = -rw-------
+grep -Fq "$XRAY_MITM_TEST_ROOT/etc/xray-mitm/ca/slots/test/mycert.crt" "$5"
+grep -Fq "$XRAY_MITM_TEST_ROOT/etc/xray-mitm/ca/slots/test/mycert.key" "$5"
+exit "$RESULT"
+""")
+            xray.chmod(0o700)
+            for code in (0, 7):
+                result = subprocess.run(
+                    ["sh", helpers / "config", "validate-with-cert", cert, key],
+                    env=dict(os.environ, XRAY_MITM_TEST_ROOT=directory,
+                             PATH=f"{uci.parent}:{os.environ['PATH']}",
+                             XRAY_MITM_LIBEXEC=str(helpers), RESULT=str(code)),
+                    capture_output=True)
+                self.assertEqual(result.returncode, code, result.stderr)
+                self.assertFalse(Path((root / "seen").read_text()).parent.exists())
+                self.assertEqual(active.read_bytes(), SAMPLE.read_bytes())
 
 
 if __name__ == "__main__":

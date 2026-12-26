@@ -20,6 +20,7 @@ preserve an existing custom configuration.
 | Google video, Drive/API, and Meet repack paths | Retained | These are the supported Google MITM service bundles. Meet media limitations remain documented in the user guides. |
 | Broad internal `geosite:google` match | Retained as a fallback | Supported PassWall2 routing selects explicit Drive, `googlevideo.com`, and Meet hostnames. The broader internal match is useful for compatible custom local-SOCKS traffic and does not cause ordinary client traffic to enter MITM by itself. |
 | Broad Meta and Fastly matches | Retained | These match the optional MITM service bundles exposed by PassWall2. |
+| Fastly IP rules in the default Xray configuration | Explicit IPv4 and IPv6 prefixes | Stock OpenWrt `v2ray-geoip` can lack `FASTLY`. Both rules use the [Fastly public IP list](https://api.fastly.com/public-ip-list) checked on 2026-12-26. Review both lists together when Fastly announces changes. |
 | `geosite:khanacademy` direct exception | Removed | It was an inherited exception outside the supported service groups and regional direct-access definition. |
 | Hard-coded blocked IP ranges | Retained | They are an upstream safety fallback used by the packaged policy; removing them without identifying the ranges in a live service test would weaken behavior without a product benefit. |
 
@@ -41,6 +42,11 @@ PassWall2 assignment of ordinary Google traffic. Google Play, Android
 services, account sign-in, and YouTube controls remain separate VPN overrides.
 
 ## Validation
+
+The IP snapshot applies to new default configurations. Existing configurations
+keep their own rules. The optional PassWall2 IP selector still depends on the
+geodata available to PassWall2. Standalone setup validates a candidate certificate
+with a temporary `config.json` inside a private directory and removes it on exit.
 
 The offline release validator checks the sample JSON, fixed localhost
 listeners, managed certificate paths, and the required geo assets. The config
