@@ -148,6 +148,25 @@ restore_sidecar() {
 	return 1
 }
 
+report_installed_versions() {
+	# Read both versions from one local snapshot. Never print raw APK output.
+	if ! scoped_apk --no-network list --installed --manifest xray-mitm luci-app-xray-mitm > "$work_dir/installed" 2>/dev/null; then
+		printf '%s\n' 'Installed versions: xray-mitm=unknown, luci-app-xray-mitm=unknown (APK query failed).' >&2
+		return
+	fi
+	LC_ALL=C awk '
+		BEGIN { core = luci = "not installed" }
+		NF != 2 || length($2) > 128 || $2 !~ /^[0-9][A-Za-z0-9._+~-]*$/ { invalid = 1 }
+		$1 == "xray-mitm" && !seen_core++ { core = $2; next }
+		$1 == "luci-app-xray-mitm" && !seen_luci++ { luci = $2; next }
+		{ invalid = 1 }
+		END {
+			if (invalid) core = luci = "unknown"
+			printf "Installed versions: xray-mitm=%s, luci-app-xray-mitm=%s.\n", core, luci
+		}
+	' "$work_dir/installed" >&2
+}
+
 cleanup() {
 	status=$?
 	trap - EXIT
@@ -163,6 +182,9 @@ cleanup() {
 		if ! restore_feed_state; then
 			printf 'ERROR: automatic feed rollback was incomplete. Use the protected backup.\n' >&2
 		fi
+	fi
+	if [ "$status" -ne 0 ] && [ "$apk_attempted" = 1 ]; then
+		report_installed_versions || :
 	fi
 	if [ -n "${work_dir:-}" ] && [ -d "$work_dir" ]; then
 		rm -rf "$work_dir"
@@ -359,6 +381,7 @@ umask 077
 work_dir="$(mktemp -d "${TMPDIR:-/tmp}/xray-mitm-install.XXXXXX")"
 # Rollback is valid only after this invocation has captured its own snapshots.
 feed_state_changed=0
+apk_attempted=0
 sidecar_armed=0
 sidecar_tmp=''
 sidecar="$CONFIG_FILE.apk-new"
@@ -507,6 +530,7 @@ if [ "$PLATFORM_PACKAGE_MANAGER" = 'apk' ]; then
 		[ "$found" = 1 ]
 	}
 
+	apk_attempted=1
 	if ! {
 		scoped_apk update
 	} > "$work_dir/project-update.log" 2>&1; then
@@ -537,7 +561,9 @@ if [ "$PLATFORM_PACKAGE_MANAGER" = 'apk' ]; then
 	elif [ -e "$sidecar" ] || [ -L "$sidecar" ]; then
 		die '.apk-new appeared during preparation.'
 	fi
-	if ! scoped_apk add xray-mitm luci-app-xray-mitm; then
+	if ! {
+		scoped_apk add xray-mitm luci-app-xray-mitm
+	} > "$work_dir/add.log" 2>&1; then
 		if restore_feed_state; then
 			feed_state_changed=0
 			die 'Package installation failed; the previous feed and package-selection state was restored.'
@@ -546,7 +572,9 @@ if [ "$PLATFORM_PACKAGE_MANAGER" = 'apk' ]; then
 	fi
 
 	# On OpenWrt APK v3 add alone can leave installed packages unchanged.
-	if ! scoped_apk upgrade xray-mitm luci-app-xray-mitm; then
+	if ! {
+		scoped_apk upgrade xray-mitm luci-app-xray-mitm
+	} > "$work_dir/upgrade.log" 2>&1; then
 		if restore_feed_state; then
 			feed_state_changed=0
 			die 'Package upgrade failed; the previous feed and package-selection state was restored.'

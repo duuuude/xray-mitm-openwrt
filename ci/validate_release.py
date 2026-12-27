@@ -612,6 +612,7 @@ def check_signed_feed(root: Path, errors: list[str]) -> None:
         '"${#OPKG_KEY_FINGERPRINT}" -eq 16',
         '"$APK_BIN" --repositories-file "$repos" "$@"',
         'scoped_apk update',
+        'scoped_apk --no-network list --installed --manifest xray-mitm luci-app-xray-mitm',
         'scoped_apk add --simulate xray-mitm luci-app-xray-mitm',
         'scoped_apk upgrade --simulate xray-mitm luci-app-xray-mitm',
         'scoped_apk add xray-mitm luci-app-xray-mitm',
@@ -633,6 +634,9 @@ def check_signed_feed(root: Path, errors: list[str]) -> None:
             r"(?:if ! )?scoped_apk (?:update|(?:add|upgrade) (?:--simulate )?"
             r"xray-mitm luci-app-xray-mitm)(?:; then| &&| \|\| die '[^']*')?",
             line.strip(),
+        ) and line.strip() != (
+            'if ! scoped_apk --no-network list --installed --manifest '
+            'xray-mitm luci-app-xray-mitm > "$work_dir/installed" 2>/dev/null; then'
         ):
             errors.append("APK actions must use only the scoped project pair")
     targeted_installer = installer.replace('"$OPKG_BIN" upgrade xray-mitm luci-app-xray-mitm', "")
