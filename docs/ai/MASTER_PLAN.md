@@ -11,10 +11,10 @@ The authoritative source is:
 
 - Repository: `https://github.com/duuuude/xray-mitm-openwrt.git`
 - Public branch: `main`
-- Review/audit baseline: `81c17305ec33383cf1c47be078f682a30f601db1`, observed
-  on main after PR #121 on 2026-12-26.
-- Published package baseline: [v0.4.9](https://github.com/duuuude/xray-mitm-openwrt/releases/tag/v0.4.9),
-  `0.4.9-r1`, for OpenWrt 25.12/APK.
+- Review/audit baseline: `2845d3b43931899c1565260cddcd0d3491e7f24c`, observed
+  on main after PR #124 on 2026-12-27.
+- Published package baseline: [v0.4.10](https://github.com/duuuude/xray-mitm-openwrt/releases/tag/v0.4.10),
+  `0.4.10-r1`, for OpenWrt 25.12/APK.
 - Canonical clone root: `<repo-root>`
 - Temporary task worktrees: `<workspace-root>/worktrees/`
 
@@ -27,7 +27,30 @@ Use one canonical clone for repository work and create isolated task worktrees
 only under `<workspace-root>/worktrees/`. Any destructive cleanup must follow
 the safety rules in `AGENTS.md`; ambiguous work is not removed automatically.
 
-## Current milestone — v0.4.9 published on 2026-12-24
+## Current milestone — v0.4.10 published on 2026-12-27
+
+[PR #122](https://github.com/duuuude/xray-mitm-openwrt/pull/122) recorded
+the candidate checks. The roadmap-only merge skipped both package builds.
+[PR #123](https://github.com/duuuude/xray-mitm-openwrt/pull/123) clarified
+the Fastly upgrade notes and aligned the IPK and APK triggers for changelog
+updates on main. Preflight and both push builds passed on the signed release
+commit `b9f18c6bb20fa76e0c777ec9705fbc23a650d431`.
+
+The [publisher](https://github.com/duuuude/xray-mitm-openwrt/actions/runs/52153358198)
+promoted the [APK build](https://github.com/duuuude/xray-mitm-openwrt/actions/runs/52129703937).
+Both public APKs matched the build byte for byte. The OpenWrt SDK verified
+the Pages index signature with the committed public key. The [IPK build](https://github.com/duuuude/xray-mitm-openwrt/actions/runs/52129703996)
+remains compatibility evidence for 24.10.8.
+
+The published installer passed a fresh install with wget fallback and a
+repeat install with curl in isolated OpenWrt 25.12.5 using a local mirror.
+Configuration survived the repeat install. The service and boot links
+remained disabled. [PR #124](https://github.com/duuuude/xray-mitm-openwrt/pull/124)
+updated both guides and CI. All six public commands matched the downloaded
+installer and the payload tested in isolation. The [portability checks](https://github.com/duuuude/xray-mitm-openwrt/actions/runs/52164001383)
+passed on macOS, Linux and Windows.
+
+## Previous milestone — v0.4.9 published on 2026-12-24
 
 [PR #113](https://github.com/duuuude/xray-mitm-openwrt/pull/113) set the
 compatibility and installer priorities. The isolated 25.12.7 assessment
@@ -76,7 +99,7 @@ a JSON extension. A disposable test using a private directory and
 `202610050438-r1` could not resolve `geoip:fastly`. With a synthetic rule
 substitution in the test container, Xray started and restarted on
 `127.0.0.1:10808` in both cases. The disabled UCI fixture stayed intact.
-The published default still fails this setup test. The fixture covered
+The v0.4.9 default failed this setup test. The fixture covered
 disabled configuration only. Installed PassWall2 and live traffic remain
 outside this evidence.
 
@@ -104,9 +127,8 @@ and [IPK](https://github.com/duuuude/xray-mitm-openwrt/actions/runs/52008899222)
 builds passed and both bundles matched their source and checksums. The core
 APK was byte-identical to the tested candidate. The LuCI payload matched
 after accounting for the build timestamp and derived package identifier.
-The published baseline remains v0.4.9. A roadmap-only merge skips both
-package workflows. Before signing, verify a qualifying APK push build
-for the exact target commit.
+These builds predated the release commit. The publisher used the later
+exact push build from PR #123.
 
 ## Previous milestone — v0.4.8 published on 2026-12-23
 
@@ -716,7 +738,7 @@ owner-approved merge before selecting another PR.
 
 ### Completed publication and future owner gates
 
-Keep both guides and the public asset check pinned to v0.4.9 until a
+Keep both guides and the public asset check pinned to v0.4.10 until a
 subsequent approved release has been published and verified. Preserve the
 existing release assets and tags.
 
@@ -770,13 +792,23 @@ matrix or clearly label manual inputs as unsupported experiments.
 
 ## Priority order and PR discipline
 
-### Priorities after v0.4.9
+### Proposed priorities for v0.4.11
 
-1. **Check disabled PassWall2.** Test the installed but disabled integration separately
-   and preserve existing user settings.
-2. **Clarify incomplete upgrades.** Report the actual installed pair after
-   failed package operations. Distinguish recovered feed settings from
-   package versions. Cover mixed versions, completed writes and safe retries.
+1. **Report the installed versions after APK failures.** A failed add or
+   upgrade can leave the old pair, a mixed pair or the new pair installed.
+   Report the core and LuCI versions separately from feed and selection
+   recovery. Distinguish missing packages from an unreadable database.
+   Reproduce all three states with signed v0.4.9 and v0.4.10 packages in
+   isolated OpenWrt. Verify safe retries, configuration and `.apk-new`
+   preservation, and keep raw package-manager output private.
+2. **Check upgrades with saved Fastly rules.** Existing `geoip:fastly`
+   rules still require compatible geodata. Test a preserved configuration
+   with stock data and identify the missing entry clearly if validation
+   fails. Keep user routing rules intact.
+3. **Test installed but disabled PassWall2.** The earlier fixture supplied
+   UCI settings only. With the package installed and disabled, verify
+   standalone setup and restart, unchanged settings and no PassWall2
+   activation. Treat this as a coverage gap until a failure is reproduced.
 
 ### Backlog and scope decisions
 
@@ -1073,8 +1105,9 @@ A documentation milestone does not itself initiate this release sequence.
 
 ## Recommended next state change
 
-The v0.4.10 candidate passed the stock OpenWrt tests. Check an installed,
-disabled PassWall2 instance separately.
+Start with the APK failure diagnostics. Confirm the installed pair from
+the local package database after a failed operation and explain which
+settings were restored. Keep the production pins unchanged.
 Use the [priority list](#priority-order-and-pr-discipline)
 to track the follow-up work. Keep the production pins unchanged.
 
