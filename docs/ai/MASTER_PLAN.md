@@ -1,6 +1,6 @@
 # Xray MITM OpenWrt — Master Plan
 
-Milestone roadmap last audited on 2026-12-26.
+Milestone roadmap last audited on 2026-12-27.
 
 This plan is based on the actual canonical repository, not on an earlier plan
 or historical checkout.
@@ -11,8 +11,8 @@ The authoritative source is:
 
 - Repository: `https://github.com/duuuude/xray-mitm-openwrt.git`
 - Public branch: `main`
-- Review/audit baseline: `b05c6c9f447c34427ee9bcc441a9aefeef41877f`, observed
-  on main after PR #120 on 2026-12-26.
+- Review/audit baseline: `81c17305ec33383cf1c47be078f682a30f601db1`, observed
+  on main after PR #121 on 2026-12-26.
 - Published package baseline: [v0.4.9](https://github.com/duuuude/xray-mitm-openwrt/releases/tag/v0.4.9),
   `0.4.9-r1`, for OpenWrt 25.12/APK.
 - Canonical clone root: `<repo-root>`
@@ -88,7 +88,25 @@ The default uses Fastly's published prefixes in both IP rules. The reviewed
 [APK build](https://github.com/duuuude/xray-mitm-openwrt/actions/runs/51963294136)
 passed fresh setup, certificate validation and restart on isolated OpenWrt
 25.12.5 with unchanged stock geodata. The tests covered absent PassWall2 and a
-disabled UCI fixture. The v0.4.10 candidate needs its own package evidence.
+disabled UCI fixture. The v0.4.10 candidate passed its own package and browser checks.
+
+### v0.4.10 preflight and builds — 2026-12-27
+
+[PR #121](https://github.com/duuuude/xray-mitm-openwrt/pull/121) updated
+the version, LuCI badge, changelog and roadmap. The reviewed APK pair
+passed isolated startup and restart with stock geodata and Chromium checks.
+The AX4200 session verified the badge and all eight panels, then restored
+the original files and verified the baseline. The owner approved the UI.
+
+The merged tree matched the reviewed candidate. Release preflight passed
+on the PR #121 merge. The [APK](https://github.com/duuuude/xray-mitm-openwrt/actions/runs/52008899201)
+and [IPK](https://github.com/duuuude/xray-mitm-openwrt/actions/runs/52008899222)
+builds passed and both bundles matched their source and checksums. The core
+APK was byte-identical to the tested candidate. The LuCI payload matched
+after accounting for the build timestamp and derived package identifier.
+The published baseline remains v0.4.9. A roadmap-only merge skips both
+package workflows. Before signing, verify a qualifying APK push build
+for the exact target commit.
 
 ## Previous milestone — v0.4.8 published on 2026-12-23
 
@@ -754,8 +772,7 @@ matrix or clearly label manual inputs as unsupported experiments.
 
 ### Priorities after v0.4.9
 
-1. **Qualify v0.4.10.** Repeat the isolated setup checks with the release
-   candidate. Check the installed but disabled PassWall2 integration separately
+1. **Check disabled PassWall2.** Test the installed but disabled integration separately
    and preserve existing user settings.
 2. **Clarify incomplete upgrades.** Report the actual installed pair after
    failed package operations. Distinguish recovered feed settings from
@@ -1056,7 +1073,8 @@ A documentation milestone does not itself initiate this release sequence.
 
 ## Recommended next state change
 
-Verify the v0.4.10 candidate against stock OpenWrt packages.
+The v0.4.10 candidate passed the stock OpenWrt tests. Check an installed,
+disabled PassWall2 instance separately.
 Use the [priority list](#priority-order-and-pr-discipline)
 to track the follow-up work. Keep the production pins unchanged.
 
