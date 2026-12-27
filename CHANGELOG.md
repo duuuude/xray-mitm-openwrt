@@ -16,7 +16,8 @@ versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Compatibility
 
-- Existing configurations retain their routing rules. The optional PassWall2 selector still depends on its own geodata.
+- Upgrades preserve existing routing rules. If a saved rule still uses `geoip:fastly`, Xray needs a geodata file containing that entry. The new Fastly ranges apply only to the supplied default configuration.
+- The optional PassWall2 Fastly selector still uses `geoip:fastly` and requires compatible geodata.
 - Isolated OpenWrt 25.12.5 tests covered fresh setup and restart with stock Xray and geodata, both without PassWall2 and with a disabled configuration fixture.
 
 ## [0.4.9] - 2026-12-24

@@ -75,9 +75,10 @@ build, evidence and promotion helpers and their relevant tests. A guide plus
 installer-test change still gets PR validation and cross-platform checks, but
 does not require a PR SDK build. A mixed change touching a package still does.
 When adding a build input, update both trigger lists, the release validator
-and scheduling tests together. The IPK schedule is unchanged.
-Main `CHANGELOG.md` changes still schedule APK builds, as do package/version
-inputs. A future release-preparation main commit must have a successful
+and scheduling tests together.
+Changes to `CHANGELOG.md` on main schedule both APK and IPK builds. A PR
+that changes only the changelog skips both SDK builds. A future
+release-preparation main commit must have a successful
 **push/main build at that exact SHA** before it is tagged. The publisher still
 rejects older-head, PR and dispatch artifacts. If main advances for documentation
 after a build, do not tag that unbuilt SHA or weaken provenance; prepare a

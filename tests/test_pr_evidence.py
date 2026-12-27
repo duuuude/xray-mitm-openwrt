@@ -238,7 +238,10 @@ class PrEvidenceTests(unittest.TestCase):
                 self.assertEqual(result.returncode, 0, result.stderr)
                 self.assertEqual(self.verify_source().returncode, 0)
                 document = json.loads(self.evidence.read_text())
-                self.assertEqual(document["package_gates"][0]["status"], expected)
+                self.assertEqual(
+                    {gate["workflow"]: gate["status"] for gate in document["package_gates"]},
+                    {"build.yml": expected, "build-24-10.yml": expected},
+                )
                 document["ci"]["run_id"] = "older-run"
                 self.evidence.write_text(json.dumps(document))
                 self.assertNotEqual(self.verify_source().returncode, 0)
