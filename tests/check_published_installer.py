@@ -4,7 +4,7 @@ from pathlib import Path
 import sys
 
 ROOT = Path(__file__).resolve().parents[1]
-PUBLISHED_URL = "https://github.com/duuuude/xray-mitm-openwrt/releases/download/v0.4.9/install.sh"
+PUBLISHED_URL = "https://github.com/duuuude/xray-mitm-openwrt/releases/download/v0.4.10/install.sh"
 PUBLISHED_SHA256 = "74d8cf0d646f3eae1d7ec4336b9f758f0fb88fb1cbbca629421b6509a355095a"
 
 
