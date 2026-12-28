@@ -29,6 +29,7 @@ OPKG_FEED_URL = "https://fixtures.invalid/feed/24.10/aarch64_cortex-a53/"
 
 PAIR = ["xray-mitm", "luci-app-xray-mitm"]
 PLAN = [["add", "--simulate", *PAIR], ["upgrade", "--simulate", *PAIR]]
+MANIFEST = ["--no-network", "list", "--installed", "--manifest", *PAIR]
 
 
 class InstallerTests(unittest.TestCase):
@@ -135,6 +136,13 @@ class InstallerTests(unittest.TestCase):
             with Path(os.environ["XRAY_MITM_APK_LOG"]).open("a", encoding="utf-8") as handle:
                 handle.write(json.dumps(args) + "\\n")
 
+            if args == ["--no-network", "list", "--installed", "--manifest",
+                        "xray-mitm", "luci-app-xray-mitm"]:
+                sys.stdout.write(os.environ.get("FAKE_MANIFEST", ""))
+                if os.environ.get("FAKE_MANIFEST_FAIL"):
+                    print("private.invalid/database", file=sys.stderr)
+                    raise SystemExit(2)
+                raise SystemExit(0)
             if args == ["update"] and os.environ.get("FAKE_APK_UPDATE_FAIL") == "1":
                 print(os.environ.get("FAKE_APK_ERROR", ""), file=sys.stderr)
                 raise SystemExit(1)
@@ -154,8 +162,10 @@ class InstallerTests(unittest.TestCase):
                     side.write_bytes(b"new default")
                     side.chmod(0o644)
             if args[:1] == ["add"] and os.environ.get("FAKE_APK_ADD_FAIL") == "1":
+                print("private.invalid/add", file=sys.stderr)
                 raise SystemExit(1)
             if args[:1] == ["upgrade"] and os.environ.get("FAKE_APK_UPGRADE_FAIL") == "1":
+                print("private.invalid/upgrade")
                 raise SystemExit(1)
             if args == ["add", "xray-mitm", "luci-app-xray-mitm"]:
                 world = Path(os.environ["XRAY_MITM_APK_WORLD"])
@@ -666,14 +676,14 @@ class InstallerTests(unittest.TestCase):
         (self.repositories_dir / "distfeeds.list").write_text("# " + feeds[0] + "\n")
         result = self.run_installer(extra_env={"NEED_DEPS": "1"})
         self.assertNotEqual(result.returncode, 0)
-        self.assertEqual(self.apk_calls(), [["update"], PLAN[0]])
+        self.assertEqual(self.apk_calls(), [["update"], PLAN[0], MANIFEST])
         self.assertFalse(self.installed_key.exists())
 
     def test_dependency_failure_stops_before_mutation(self):
         self.official_feeds()
         result = self.run_installer(extra_env={"NEED_DEPS": "1", "FAIL_DEP_INDEX": "1"})
         self.assertNotEqual(result.returncode, 0)
-        self.assertEqual(self.apk_calls(), [["update"], PLAN[0], ["update"]])
+        self.assertEqual(self.apk_calls(), [["update"], PLAN[0], ["update"], MANIFEST])
         self.assertFalse(self.repository_file.exists())
         self.assertEqual(self.world_file.read_text(), "base-files\n")
 
@@ -681,7 +691,7 @@ class InstallerTests(unittest.TestCase):
         self.official_feeds()
         result = self.run_installer(extra_env={"UNRESOLVED": "1"})
         self.assertNotEqual(result.returncode, 0)
-        self.assertEqual(self.apk_calls(), [["update"], PLAN[0]] * 2)
+        self.assertEqual(self.apk_calls(), [["update"], PLAN[0]] * 2 + [MANIFEST])
         self.assertFalse(self.installed_key.exists())
 
     def test_apk_update_reports_only_supported_failure_categories(self) -> None:
@@ -714,7 +724,7 @@ class InstallerTests(unittest.TestCase):
 
         self.assertNotEqual(result.returncode, 0)
         self.assertIn("previous feed state was restored", result.stderr)
-        self.assertEqual(self.apk_calls(), [["update"]])
+        self.assertEqual(self.apk_calls(), [["update"], MANIFEST])
         self.assertEqual(self.installed_key.read_text(), "old key\n")
         self.assertEqual(
             self.repository_file.read_text(), "https://old.invalid/packages.adb\n"
@@ -730,9 +740,10 @@ class InstallerTests(unittest.TestCase):
 
         self.assertNotEqual(result.returncode, 0)
         self.assertIn("previous feed and package-selection state was restored", result.stderr)
+        self.assertNotIn("private.invalid", result.stdout + result.stderr)
         self.assertEqual(
             self.apk_calls(),
-            [["update"], *PLAN, ["add", "xray-mitm", "luci-app-xray-mitm"]],
+            [["update"], *PLAN, ["add", "xray-mitm", "luci-app-xray-mitm"], MANIFEST],
         )
         self.assertFalse(self.installed_key.exists())
         self.assertFalse(self.repository_file.exists())
@@ -747,6 +758,7 @@ class InstallerTests(unittest.TestCase):
 
         self.assertNotEqual(result.returncode, 0)
         self.assertIn("Package upgrade failed", result.stderr)
+        self.assertNotIn("private.invalid", result.stdout + result.stderr)
         self.assertEqual(
             self.apk_calls(),
             [
@@ -754,12 +766,59 @@ class InstallerTests(unittest.TestCase):
                 *PLAN,
                 ["add", "xray-mitm", "luci-app-xray-mitm"],
                 ["upgrade", "xray-mitm", "luci-app-xray-mitm"],
+                MANIFEST,
             ],
         )
         self.assertFalse(self.installed_key.exists())
         self.assertFalse(self.repository_file.exists())
         self.assertFalse(self.keep_file.exists())
         self.assertEqual(self.world_file.read_text(), previous_world)
+
+    def test_apk_failure_reports_installed_pair_from_one_offline_query(self):
+        cases = (
+            (
+                "luci-app-xray-mitm 26.358.43721~716a912\nxray-mitm 0.4.10-r1\n",
+                "0.4.10-r1", "26.358.43721~716a912",
+            ),
+            ("xray-mitm 0.4.9-r1\n", "0.4.9-r1", "not installed"),
+            ("luci-app-xray-mitm 26.360.56243~ba1c691\n", "not installed", "26.360.56243~ba1c691"),
+            ("", "not installed", "not installed"),
+        )
+        for manifest, core, luci in cases:
+            with self.subTest(core=core, luci=luci):
+                result = self.run_installer(extra_env={
+                    "FAKE_APK_UPGRADE_FAIL": "1", "FAKE_MANIFEST": manifest,
+                })
+                self.assertEqual(result.returncode, 1)
+                self.assertIn("previous feed and package-selection state was restored", result.stderr)
+                self.assertIn(
+                    f"Installed versions: xray-mitm={core}, luci-app-xray-mitm={luci}.",
+                    result.stderr,
+                )
+                self.assertEqual(result.stderr.count("Installed versions:"), 1)
+                self.assertEqual(self.apk_calls()[-1], MANIFEST)
+
+    def test_apk_unreadable_or_malformed_manifest_never_leaks_raw_output(self):
+        cases = (
+            {"FAKE_MANIFEST_FAIL": "1", "FAKE_MANIFEST": "xray-mitm 0.4.10-r1\n"},
+            {"FAKE_MANIFEST": "xray-mitm 0.4.10-r1\nxray-mitm 0.4.9-r1\n"},
+            {"FAKE_MANIFEST": "xray-mitm 0.4.10-r1 private.invalid\n"},
+            {"FAKE_MANIFEST": "other 0.4.10-r1\n"},
+            {"FAKE_MANIFEST": "xray-mitm 0.4.10-r1\x1b[31m\n"},
+            {"FAKE_MANIFEST": "xray-mitm " + "1" * 129 + "\n"},
+        )
+        for env in cases:
+            with self.subTest(env=env):
+                result = self.run_installer(extra_env={"FAKE_APK_ADD_FAIL": "1", **env})
+                self.assertEqual(result.returncode, 1)
+                self.assertIn("Package installation failed", result.stderr)
+                self.assertIn(
+                    "Installed versions: xray-mitm=unknown, luci-app-xray-mitm=unknown",
+                    result.stderr,
+                )
+                self.assertNotIn("private.invalid", result.stdout + result.stderr)
+                self.assertNotIn("0.4.10-r1", result.stdout + result.stderr)
+                self.assertNotIn("\x1b", result.stderr)
 
     def test_apk_preserves_pending_config_on_success_and_failure(self):
         side = self.config_file.with_suffix(".apk-new")
@@ -804,6 +863,7 @@ class InstallerTests(unittest.TestCase):
             "FAKE_SIDECAR": "upgrade",
         })
         self.assertEqual(result.returncode, 143, result.stderr)
+        self.assertIn("Installed versions:", result.stderr)
         self.assertEqual(side.read_bytes(), b"pending")
         self.assertEqual(side.stat().st_mode & 0o777, 0o600)
         self.assertFalse(list(side.parent.glob("xray-mitm.apk-new.*")))
