@@ -1,6 +1,6 @@
 # Xray MITM OpenWrt — Master Plan
 
-Milestone roadmap last audited on 2026-12-27.
+Milestone roadmap last audited on 2026-12-28.
 
 This plan is based on the actual canonical repository, not on an earlier plan
 or historical checkout.
@@ -11,8 +11,8 @@ The authoritative source is:
 
 - Repository: `https://github.com/duuuude/xray-mitm-openwrt.git`
 - Public branch: `main`
-- Review/audit baseline: `2845d3b43931899c1565260cddcd0d3491e7f24c`, observed
-  on main after PR #124 on 2026-12-27.
+- Review/audit baseline: `af8aa0f4798d4b9dfbd1f2fc669e0ceda61779b4`, observed
+  on main after PR #126 on 2026-12-28.
 - Published package baseline: [v0.4.10](https://github.com/duuuude/xray-mitm-openwrt/releases/tag/v0.4.10),
   `0.4.10-r1`, for OpenWrt 25.12/APK.
 - Canonical clone root: `<repo-root>`
@@ -27,7 +27,31 @@ Use one canonical clone for repository work and create isolated task worktrees
 only under `<workspace-root>/worktrees/`. Any destructive cleanup must follow
 the safety rules in `AGENTS.md`; ambiguous work is not removed automatically.
 
-## Current milestone — v0.4.10 published on 2026-12-27
+## Current milestone — v0.4.11 development
+
+[PR #125](https://github.com/duuuude/xray-mitm-openwrt/pull/125) set the
+priorities below. [PR #126](https://github.com/duuuude/xray-mitm-openwrt/pull/126)
+added separate installed core and LuCI version reporting after APK failures.
+In isolated OpenWrt, five injected failures reported the old, mixed or new
+pair as observed by APK. Explicit retries preserved the edited configuration
+and pending file. The published installer remains pinned to v0.4.10.
+
+### Saved Fastly rules during upgrades
+
+Two isolated ARM64 OpenWrt 25.12.5 containers upgraded from the signed
+v0.4.9 pair to v0.4.10 using the published installer and a loopback mirror.
+Both retained the saved JSON, UCI configuration, existing `.apk-new`,
+fixture certificates and stock geodata. The protected backup contained the
+original JSON, UCI configuration and pending file.
+
+With the two `geoip:fastly` rules from the v0.4.9 sample, Xray 26.11.9
+returned exit 23 before and after upgrade. It reported an illegal IP rule
+and EOF while looking up `FASTLY` in `geoip.dat` from `v2ray-geoip`
+`202610050438-r1`. The control using v0.4.10's explicit Fastly prefixes
+passed validation before and after upgrade with the same geodata. These
+checks covered configuration validation in disposable containers.
+
+## Published milestone — v0.4.10 published on 2026-12-27
 
 [PR #122](https://github.com/duuuude/xray-mitm-openwrt/pull/122) recorded
 the candidate checks. The roadmap-only merge skipped both package builds.
@@ -792,19 +816,19 @@ matrix or clearly label manual inputs as unsupported experiments.
 
 ## Priority order and PR discipline
 
-### Proposed priorities for v0.4.11
+### Priorities for v0.4.11
 
-1. **Report the installed versions after APK failures.** A failed add or
+1. **Completed in PR #126. Report the installed versions after APK failures.** A failed add or
    upgrade can leave the old pair, a mixed pair or the new pair installed.
    Report the core and LuCI versions separately from feed and selection
    recovery. Distinguish missing packages from an unreadable database.
    Reproduce all three states with signed v0.4.9 and v0.4.10 packages in
    isolated OpenWrt. Verify safe retries, configuration and `.apk-new`
    preservation, and keep raw package-manager output private.
-2. **Check upgrades with saved Fastly rules.** Existing `geoip:fastly`
-   rules still require compatible geodata. Test a preserved configuration
-   with stock data and identify the missing entry clearly if validation
-   fails. Keep user routing rules intact.
+2. **Explain the saved Fastly rule failure.** The upgrade test reproduced
+   the missing `FASTLY` entry. Surface a clear diagnostic when Xray reports
+   that lookup failure. Preserve user routing and distinguish it from other
+   validation errors. Test the saved rules and explicit-prefix control again.
 3. **Test installed but disabled PassWall2.** The earlier fixture supplied
    UCI settings only. With the package installed and disabled, verify
    standalone setup and restart, unchanged settings and no PassWall2
@@ -1105,11 +1129,10 @@ A documentation milestone does not itself initiate this release sequence.
 
 ## Recommended next state change
 
-Start with the APK failure diagnostics. Confirm the installed pair from
-the local package database after a failed operation and explain which
-settings were restored. Keep the production pins unchanged.
-Use the [priority list](#priority-order-and-pr-discipline)
-to track the follow-up work. Keep the production pins unchanged.
+Start with the saved Fastly rule diagnostic. Explain which geodata entry
+Xray could not resolve and keep the user's routing rules intact. Keep
+production pins unchanged and use the [priority list](#priority-order-and-pr-discipline)
+to track the follow-up work.
 
 Refresh the roadmap guard before selecting subsequent work. Reconcile new
 milestones without repeating completed release or review tasks.
