@@ -108,6 +108,55 @@ class PackagedConfigTests(unittest.TestCase):
 
 
 class CandidateValidationTests(unittest.TestCase):
+    def test_fastly_diagnostic_requires_failed_lookup(self):
+        helpers = PROJECT / "xray-mitm/files/usr/libexec/xray-mitm"
+        failure = (
+            "illegal ip rule: geoip:fastly > common/geodata: "
+            "failed to check code FASTLY from geoip.dat > EOF"
+        )
+        with tempfile.TemporaryDirectory(dir="/tmp") as directory:
+            root = Path(directory)
+            (root / "usr/bin").mkdir(parents=True)
+            (root / "usr/share/v2ray").mkdir(parents=True)
+            active = root / "etc/xray-mitm/config.json"
+            active.parent.mkdir(parents=True)
+            active.write_bytes(SAMPLE.read_bytes())
+            uci = root / "usr/bin/uci"
+            uci.write_text('#!/bin/sh\necho "$XRAY_MITM_TEST_ROOT/usr/share/v2ray"\n')
+            uci.chmod(0o700)
+            xray = root / "usr/bin/xray"
+            xray.write_text('#!/bin/sh\nprintf "%s\\n" "$DETAIL" >&2\nexit "$RESULT"\n')
+            xray.chmod(0o700)
+            for mode, detail, code in (
+                ("validate", failure, 23),
+                ("validate-json", failure, 23),
+                ("validate-startup", failure, 23),
+                ("validate-startup", "unrelated private detail", 7),
+                ("validate", "geoip:fastly: permission denied", 7),
+                ("validate", failure, 0),
+            ):
+                with self.subTest(mode=mode, code=code, detail=detail):
+                    result = subprocess.run(
+                        ["sh", helpers / "config", mode],
+                        env=dict(os.environ, XRAY_MITM_TEST_ROOT=directory,
+                                 PATH=f"{uci.parent}:{os.environ['PATH']}",
+                                 XRAY_MITM_LIBEXEC=str(helpers), DETAIL=detail, RESULT=str(code)),
+                        capture_output=True, text=True)
+                    self.assertEqual(result.returncode, 1 if mode == "validate-json" else code)
+                    output = result.stdout
+                    if mode == "validate-json":
+                        payload = json.loads(output)
+                        self.assertFalse(payload["ok"])
+                        output = payload["output"]
+                    if code == 23:
+                        self.assertIn("requires a FASTLY entry", output)
+                    elif mode == "validate-startup":
+                        self.assertEqual(output.strip(), "Xray configuration validation failed")
+                        self.assertNotIn(detail, result.stderr)
+                    else:
+                        self.assertEqual(output.strip(), detail)
+                    self.assertEqual(active.read_bytes(), SAMPLE.read_bytes())
+
     def test_private_json_and_cleanup_on_success_and_rejection(self):
         helpers = PROJECT / "xray-mitm/files/usr/libexec/xray-mitm"
         with tempfile.TemporaryDirectory(dir="/tmp") as directory:
