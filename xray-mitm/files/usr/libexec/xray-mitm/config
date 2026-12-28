@@ -10,7 +10,9 @@ XRAY_BIN="${XRAY_MITM_ROOT}/usr/bin/xray"
 
 cleanup_tmp=""
 validation_dir=""
+validation_output=""
 cleanup() {
+	[ -n "$validation_output" ] && rm -f "$validation_output"
 	[ -n "$cleanup_tmp" ] && rm -f "$cleanup_tmp"
 	[ -n "$validation_dir" ] && rmdir "$validation_dir"
 }
@@ -20,13 +22,26 @@ trap 'exit 130' INT
 trap 'exit 143' TERM
 
 run_validation() {
-	local file asset_dir
+	local file asset_dir status message
 	file="$1"
 	[ -x "$XRAY_BIN" ] || xray_mitm_die "xray executable is not installed"
 	[ -s "$file" ] || xray_mitm_die "configuration is not installed"
 	asset_dir="$(xray_mitm_asset_dir)"
 	[ -d "$asset_dir" ] || xray_mitm_die "Xray asset directory is missing: $asset_dir"
-	XRAY_LOCATION_ASSET="$asset_dir" "$XRAY_BIN" run -test -format=json -c "$file"
+	umask 077
+	validation_output="$(mktemp /tmp/xray-mitm-validation.XXXXXX)" || xray_mitm_die "cannot create validation output"
+	status=0
+	XRAY_LOCATION_ASSET="$asset_dir" "$XRAY_BIN" run -test -format=json -c "$file" >"$validation_output" 2>&1 || status=$?
+	if [ "$status" -ne 0 ] && grep -Fq 'illegal ip rule: geoip:fastly > common/geodata: failed to check code FASTLY from geoip.dat > EOF' "$validation_output"; then
+		message='The saved geoip:fastly rule requires a FASTLY entry in geoip.dat. Use compatible geodata or review the Fastly IP ranges in the packaged example.'
+		printf '%s\n' "$message" >"$validation_output"
+	fi
+	if [ "${2:-}" = startup ]; then
+		[ "$status" -eq 0 ] || printf '%s\n' "${message:-Xray configuration validation failed}"
+	elif [ "${2:-}" != json ]; then
+		cat "$validation_output"
+	fi
+	return "$status"
 }
 
 validate_with_cert() {
@@ -62,15 +77,12 @@ validate_with_cert() {
 }
 
 emit_validation_json() {
-	local output ok detail
-	umask 077
-	output="$(mktemp /tmp/xray-mitm-validation.XXXXXX)" || xray_mitm_die "cannot create validation output"
-	cleanup_tmp="$output"
+	local ok detail
 	ok=false
-	if run_validation "$XRAY_MITM_CONFIG" >"$output" 2>&1; then
+	if run_validation "$XRAY_MITM_CONFIG" json; then
 		ok=true
 	fi
-	detail="$(dd if="$output" bs=1 count=4096 2>/dev/null)"
+	detail="$(dd if="$validation_output" bs=1 count=4096 2>/dev/null)"
 	printf '{"ok":%s,"output":' "$ok"
 	xray_mitm_json_string "$detail"
 	printf '}\n'
@@ -110,6 +122,9 @@ case "${1:-}" in
 	validate)
 		run_validation "$XRAY_MITM_CONFIG"
 		;;
+	validate-startup)
+		run_validation "$XRAY_MITM_CONFIG" startup
+		;;
 	validate-json)
 		emit_validation_json
 		;;
@@ -118,6 +133,6 @@ case "${1:-}" in
 		validate_with_cert "$2" "$3"
 		;;
 	*)
-		xray_mitm_die "usage: config {install-default|status-json|validate|validate-json|validate-with-cert}"
+		xray_mitm_die "usage: config {install-default|status-json|validate|validate-startup|validate-json|validate-with-cert}"
 		;;
 esac

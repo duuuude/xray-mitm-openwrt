@@ -46,7 +46,7 @@ enable() {
 }
 
 start_service() {
-	local enabled provisioned config_file asset_dir
+	local enabled provisioned config_file asset_dir diagnostic
 
 	# This service starts before the commonly used PassWall2 S99 service. If a
 	# power loss interrupted an opt-in routing transaction, restore its exact
@@ -77,8 +77,8 @@ start_service() {
 		logger -t xray-mitm "Refusing to start: Xray or its configuration is missing"
 		return 1
 	fi
-	if ! "$CONFIG_HELPER" validate >/dev/null 2>&1; then
-		logger -t xray-mitm "Refusing to start: Xray configuration validation failed"
+	if ! diagnostic="$("$CONFIG_HELPER" validate-startup 2>/dev/null)"; then
+		logger -t xray-mitm "Refusing to start: ${diagnostic:-Xray configuration validation failed}"
 		return 1
 	fi
 
