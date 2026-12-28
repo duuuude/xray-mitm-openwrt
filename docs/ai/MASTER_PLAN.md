@@ -11,8 +11,8 @@ The authoritative source is:
 
 - Repository: `https://github.com/duuuude/xray-mitm-openwrt.git`
 - Public branch: `main`
-- Review/audit baseline: `af8aa0f4798d4b9dfbd1f2fc669e0ceda61779b4`, observed
-  on main after PR #126 on 2026-12-28.
+- Review/audit baseline: `803464620f5600891290c81032d7bb13e88e2954`, observed
+  on main after PR #128 on 2026-12-28.
 - Published package baseline: [v0.4.10](https://github.com/duuuude/xray-mitm-openwrt/releases/tag/v0.4.10),
   `0.4.10-r1`, for OpenWrt 25.12/APK.
 - Canonical clone root: `<repo-root>`
@@ -27,7 +27,7 @@ Use one canonical clone for repository work and create isolated task worktrees
 only under `<workspace-root>/worktrees/`. Any destructive cleanup must follow
 the safety rules in `AGENTS.md`; ambiguous work is not removed automatically.
 
-## Current milestone — v0.4.11 development
+## Current milestone — v0.4.11 release preparation
 
 [PR #125](https://github.com/duuuude/xray-mitm-openwrt/pull/125) set the
 priorities below. [PR #126](https://github.com/duuuude/xray-mitm-openwrt/pull/126)
@@ -50,6 +50,23 @@ and EOF while looking up `FASTLY` in `geoip.dat` from `v2ray-geoip`
 `202610050438-r1`. The control using v0.4.10's explicit Fastly prefixes
 passed validation before and after upgrade with the same geodata. These
 checks covered configuration validation in disposable containers.
+
+[PR #128](https://github.com/duuuude/xray-mitm-openwrt/pull/128) added
+a targeted validation and startup message for the failed lookup. The
+isolated saved-rule test retained exit 23 and refused startup before
+service registration. The explicit-prefix control passed. The fixture
+captured logger and procd calls and preserved the saved routing rules.
+
+### Installed and disabled PassWall2
+
+The [main APK build](https://github.com/duuuude/xray-mitm-openwrt/actions/runs/52344239692)
+and [IPK build](https://github.com/duuuude/xray-mitm-openwrt/actions/runs/52344239525)
+passed after PR #128. The isolated OpenWrt 25.12.5 test used the exact APK
+pair from that build with a disposable local index. It installed PassWall2
+26.12.1-r1 with package scripts suppressed and disabled its packaged
+default. Standalone setup, certificate validation, stop and restart passed.
+Xray resumed listening on loopback. PassWall2 stayed disabled with no boot
+links or active service and byte-identical settings.
 
 ## Published milestone — v0.4.10 published on 2026-12-27
 
@@ -825,14 +842,10 @@ matrix or clearly label manual inputs as unsupported experiments.
    Reproduce all three states with signed v0.4.9 and v0.4.10 packages in
    isolated OpenWrt. Verify safe retries, configuration and `.apk-new`
    preservation, and keep raw package-manager output private.
-2. **Explain the saved Fastly rule failure.** The upgrade test reproduced
-   the missing `FASTLY` entry. Surface a clear diagnostic when Xray reports
-   that lookup failure. Preserve user routing and distinguish it from other
-   validation errors. Test the saved rules and explicit-prefix control again.
-3. **Test installed but disabled PassWall2.** The earlier fixture supplied
-   UCI settings only. With the package installed and disabled, verify
-   standalone setup and restart, unchanged settings and no PassWall2
-   activation. Treat this as a coverage gap until a failure is reproduced.
+2. **Completed in PR #128. Explain the saved Fastly rule failure.** The
+   diagnostic identifies the missing `FASTLY` entry and preserves user rules.
+3. **Completed in isolated OpenWrt. Test installed but disabled PassWall2.**
+   Standalone setup and restart passed with the actual package installed.
 
 ### Backlog and scope decisions
 
@@ -1129,10 +1142,10 @@ A documentation milestone does not itself initiate this release sequence.
 
 ## Recommended next state change
 
-Start with the saved Fastly rule diagnostic. Explain which geodata entry
-Xray could not resolve and keep the user's routing rules intact. Keep
-production pins unchanged and use the [priority list](#priority-order-and-pr-discipline)
-to track the follow-up work.
+Verify the v0.4.11 preparation changes through independent review and CI.
+After an authorized merge, run release preflight on synchronized main and
+verify both package builds against that commit. Keep the public installer
+pins on v0.4.10 until publication and verification of a new release.
 
 Refresh the roadmap guard before selecting subsequent work. Reconcile new
 milestones without repeating completed release or review tasks.

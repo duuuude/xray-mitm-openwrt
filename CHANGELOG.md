@@ -7,6 +7,17 @@ versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [0.4.11] - 2026-12-28
+
+### Fixed
+
+- After a failed APK install or upgrade, report the installed core and LuCI versions separately. This makes partial upgrades visible and distinguishes missing packages from an unreadable package database.
+- Explain why Xray refuses to start when a saved `geoip:fastly` rule needs a missing `FASTLY` entry in `geoip.dat`. The diagnostic preserves saved rules and points to compatible geodata or the explicit IP ranges in the packaged example.
+
+### Compatibility
+
+- Standalone setup and restart passed in isolated OpenWrt 25.12.5 with PassWall2 26.12.1 installed and disabled. The test used its packaged default configuration with installation scripts suppressed. PassWall2 stayed disabled and its settings were unchanged.
+
 ## [0.4.10] - 2026-12-26
 
 ### Fixed
@@ -296,7 +307,8 @@ versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - LuCI service, certificate lifecycle, health-check, and optional PassWall2 controls.
 - English and Persian installation and operating instructions.
 
-[Unreleased]: https://github.com/duuuude/xray-mitm-openwrt/compare/v0.4.10...HEAD
+[Unreleased]: https://github.com/duuuude/xray-mitm-openwrt/compare/v0.4.11...HEAD
+[0.4.11]: https://github.com/duuuude/xray-mitm-openwrt/compare/v0.4.10...v0.4.11
 [0.4.10]: https://github.com/duuuude/xray-mitm-openwrt/compare/v0.4.9...v0.4.10
 [0.4.9]: https://github.com/duuuude/xray-mitm-openwrt/compare/v0.4.8...v0.4.9
 [0.4.8]: https://github.com/duuuude/xray-mitm-openwrt/compare/v0.4.7...v0.4.8
