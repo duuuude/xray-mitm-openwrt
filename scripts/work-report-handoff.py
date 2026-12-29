@@ -1020,10 +1020,13 @@ def _receipt_message(message: str) -> str:
         raise HandoffError("Invalid review citation metadata.")
     entries = match[1].strip().splitlines()
     ids = match[2].strip().splitlines()
-    if not entries or not all(re.fullmatch(
-            r"[\w./-]+\.md:[1-9]\d*-[1-9]\d*\|note=\[[^\[\]\r\n]+\]", line)
-            for line in entries) or not all(TASK_ID.fullmatch(line) for line in ids):
+    if not entries or not all(TASK_ID.fullmatch(line) for line in ids):
         raise HandoffError("Invalid review citation metadata.")
+    for line in entries:
+        entry = re.fullmatch(
+            r"[\w./-]+\.md:([1-9][0-9]{0,8})-([1-9][0-9]{0,8})\|note=\[([^\[\]\r\n]+)\]", line)
+        if not entry or int(entry[2]) < int(entry[1]) or not entry[3].strip():
+            raise HandoffError("Invalid review citation entry.")
     return body.rstrip()
 
 

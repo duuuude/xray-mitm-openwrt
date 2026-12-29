@@ -161,7 +161,10 @@ compares the completed turn against the locally generated line. Only outer
 whitespace and trailing well-formed memory-citation metadata are ignored.
 The optional metadata must contain one or more single-line entries in the
 form `MEMORY.md:1-2|note=[summary]` and zero or more canonical rollout UUIDs,
-one per line. Free text inside either list blocks completion.
+one per line. Line numbers must be positive, at most nine digits and in
+ascending or equal order. Each summary must contain non-whitespace text.
+Free text inside either list blocks completion. Lead still checks every
+note for corrections or contradictions before confirming reconciliation.
 Extra text, changed formatting or an analysis prefix blocks completion.
 Any correction requires retraction and a new report under the existing rules.
 

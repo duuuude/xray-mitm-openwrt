@@ -140,6 +140,9 @@ class ReviewV2Tests(unittest.TestCase):
         metadata = ("<oai-mem-citation>\n<citation_entries>\nMEMORY.md:1-2|note=[fixture]\n"
                     "</citation_entries>\n<rollout_ids>\n</rollout_ids>\n</oai-mem-citation>")
         for suffix in (metadata.replace("MEMORY.md:1-2|note=[fixture]", "Correction: BLOCK"),
+                       metadata.replace("1-2", "2-1"),
+                       metadata.replace("[fixture]", "[ ]"),
+                       metadata.replace("1-2", "1-1000000000"),
                        metadata.replace("<rollout_ids>", "<rollout_ids>\nCorrection: BLOCK")):
             self.completed_log(final + suffix)
             self.assertNotEqual(self.complete().returncode, 0)
@@ -150,7 +153,7 @@ class ReviewV2Tests(unittest.TestCase):
             self.completed_log(message)
             self.assertNotEqual(self.complete().returncode, 0)
         self.assertFalse(list(self.store.glob("review-v2-completion-*")))
-        self.completed_log(final + metadata)
+        self.completed_log(final + metadata.replace("1-2", "1-1").replace("<rollout_ids>", f"<rollout_ids>\n{TURN}"))
         self.assertNotEqual(self.complete("--legacy-v1").returncode, 0)
         self.assertEqual(self.complete().returncode, 0)
         self.assertEqual(self.run_cli("receipt-review").returncode, 0)
