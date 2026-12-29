@@ -11,8 +11,8 @@ The authoritative source is:
 
 - Repository: `https://github.com/duuuude/xray-mitm-openwrt.git`
 - Public branch: `main`
-- Review/audit baseline: `8515a85a6c7340f37baa0f73ae466e56dc991acc`, observed
-  on main after PR #130 on 2026-12-29.
+- Review/audit baseline: `0e1605fb92371fef96519467f22964aa51f23589`, observed
+  on main after PR #131 on 2026-12-29.
 - Published package baseline: [v0.4.10](https://github.com/duuuude/xray-mitm-openwrt/releases/tag/v0.4.10),
   `0.4.10-r1`, for OpenWrt 25.12/APK.
 - Canonical clone root: `<repo-root>`
@@ -99,10 +99,11 @@ unsigned bundles contained core `0.4.11-r1` and LuCI `26.362.64868~bd1dea8`.
 The package and evidence archives matched their GitHub digests. The APK
 index, installer checksum and promotion checks passed.
 
-These results apply to `8515a85`. The publisher requires a successful
-APK push build for the exact tagged main commit. A roadmap-only merge
-changes that commit and skips the package workflows. Obtain qualifying
-builds on the final main commit and repeat preflight before signing.
+These results apply to `8515a85`. The roadmap-only merge in
+[PR #131](https://github.com/duuuude/xray-mitm-openwrt/pull/131) skipped
+both package workflows. The v0.4.11 changelog now records the SDK fix.
+Its update on main triggers both builds. The publisher requires a
+successful APK push build for the exact tagged main commit.
 
 ## Published milestone — v0.4.10 published on 2026-12-27
 
@@ -1178,7 +1179,7 @@ A documentation milestone does not itself initiate this release sequence.
 
 ## Recommended next state change
 
-After the roadmap review and an authorized merge, check roadmap freshness
+After the release notes review and an authorized merge, check roadmap freshness
 and run release preflight on synchronized main. Verify fresh APK and IPK
 push artifacts for the final commit. A manual build cannot qualify for
 promotion. Obtain separate owner approval for signing and publication.

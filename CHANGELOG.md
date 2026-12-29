@@ -13,6 +13,7 @@ versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 - After a failed APK install or upgrade, report the installed core and LuCI versions separately. This makes partial upgrades visible and distinguishes missing packages from an unreadable package database.
 - Explain why Xray refuses to start when a saved `geoip:fastly` rule needs a missing `FASTLY` entry in `geoip.dat`. The diagnostic preserves saved rules and points to compatible geodata or the explicit IP ranges in the packaged example.
+- Fix APK and IPK builds when the default OpenWrt mirror rejects SDK downloads. Both workflows use `downloads.openwrt.org`, verify the OpenWrt signature and SDK checksum, and run formatting checks in a private checkout owned by the build user.
 
 ### Compatibility
 
