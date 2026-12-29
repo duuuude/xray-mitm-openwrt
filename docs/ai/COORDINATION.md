@@ -70,13 +70,15 @@ compare the live reviewer UUID and current candidate to that assignment.
 python3 scripts/coordination-state.py --role-registry /absolute/roles.json \
   --registry-sha256 ORIGINAL_REGISTRY_SHA256 \
   --role reviewer --task-id ACTUAL_REVIEWER_UUID \
+  --receipt-only \
   --repository duuuude/xray-mitm-openwrt --pr 123 \
   --base FULL_CURRENT_BASE --head FULL_CURRENT_HEAD \
   --diff-sha256 CURRENT_COMPLETE_DIFF_SHA256 \
   --assignment-id ORIGINAL_ASSIGNMENT_ID --assignment-sha256 ORIGINAL_ASSIGNMENT_SHA256
 ```
 
-`ROUTE_MATCH` establishes local consistency only. Lead must verify actual
+Use `--receipt-only` for new assignments and omit it for existing assignments
+without the sealed field. `ROUTE_MATCH` establishes local consistency only. Lead must verify actual
 identity, independence, current status, original assignment and authority
 separately. A changed candidate requires a new review. Any mismatch,
 `HOLD_ROUTING` or command error stops dispatch. Never repin to clear a failure.

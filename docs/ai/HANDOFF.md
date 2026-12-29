@@ -59,6 +59,7 @@ Lead creates one immutable `assign-review` record before sending the review:
 
 ```sh
 python3 scripts/work-report-handoff.py assign-review \
+  --receipt-only \
   --repo '<stable canonical repository root>' \
   --source-task-id '<independent Reviewer UUID>' \
   --destination-task-id '<Lead UUID>' \
@@ -145,9 +146,24 @@ receipt, including the verified v1 receipt. No separate human-authored final
 verdict/caveat is appended. The source must not write terminal completion for
 its own still-running turn or claim receipt before the observer verifies it.
 
-NEW review-v2 assignments use `render-review COMMON --include-analysis`,
-without `--legacy-v1`; Lead inspects the complete analysis and generated final.
-V2-only synthetic fixtures may also omit the optional analysis prefix.
+For new review-v2 assignments Lead passes `--receipt-only` to both assignment
+and routing. This seals `receipt_only_final: true` into the assignment digest.
+Lead and Reviewer check that field and the original digest before starting.
+Missing or mismatched format on a new assignment is HOLD. Existing assignments
+without the field retain their original instructions and digests.
+
+For a receipt-only assignment the Reviewer returns exactly `render-review COMMON`
+without either optional flag. The single line binds the assignment and report
+digests, report and assignment IDs, source turn and verdict. The full analysis,
+findings and conflicts remain mandatory in the private report. Lead reads the
+complete `verify-review COMMON` output, checks all findings and caveats, and
+compares the completed turn against the locally generated line. Only outer
+whitespace and trailing well-formed memory-citation metadata are ignored.
+Extra text, changed formatting or an analysis prefix blocks completion.
+Any correction requires retraction and a new report under the existing rules.
+
+For historical assignments without the field, use the originally assigned
+rendering, including `--include-analysis` where required. For these records
 Markdown code fences, JSON indentation, Markdown hard breaks in the
 identical analysis prefix and trailing well-formed memory-citation metadata
 are presentation only. They do not require re-review or rewriting the report.
@@ -183,7 +199,7 @@ terminal-completion digest and receiving Lead UUID, and is explicitly receipt-
 only, `receipt_only=true`, `protected_authority=NONE`. The command's outer
 informational `pilot_only=false` marks this helper's adopted policy; it is
 not cryptographic owner approval and never clears a protected gate. Stored
-assignment/report/completion/receipt schemas and digests are unchanged;
+historical assignment/report/completion/receipt schemas and digests are unchanged;
 historical receipts verify without migration or hash rewriting.
 Receipt of BLOCK or CHANGES
 REQUESTED is allowed but cannot become APPROVE. Verification can be repeated

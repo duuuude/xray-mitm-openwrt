@@ -83,15 +83,15 @@ Never select by nickname, title or old chat history. If identity, isolation,
 terminal evidence or assignment verification is unavailable, HOLD. Do not
 substitute self-review, an old receipt or an unverified assistant.
 
-Use `Handoff protocol: review-v2` for a new Git PR. Lead runs `assign-review`
+Use `Handoff protocol: review-v2` for a new Git PR. Lead runs `assign-review --receipt-only`
 against the stable canonical clone and keeps the original assignment digest.
 After routing succeeds, send the verified reviewer the scope, exact identities,
 evidence needed, unique report ID, exclusions and stop conditions. Supply
 freshly checked PR metadata if the reviewer is offline. The reviewer inspects
 the full diff, records all findings and caveats, runs `write-review` and
-`verify-review`, and returns `render-review --include-analysis` verbatim.
+`verify-review`, and returns only the `render-review` line verbatim.
 
-Lead verifies the report and reconciles the exact completed turn and final.
+Lead reads the full verified report and reconciles the exact completed turn and final.
 Only then run `complete-review`, `receipt-review` and `verify-review-receipt`.
 A receipt establishes delivery only. Require APPROVE without outstanding
 conflicts. Retire the temporary agent after the evidence and receipt are
