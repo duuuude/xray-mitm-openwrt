@@ -30,6 +30,7 @@ PYTHONDONTWRITEBYTECODE=1 python3 "$project_dir/tests/test_review_handoff_v2.py"
 PYTHONDONTWRITEBYTECODE=1 python3 "$project_dir/tests/test_lab_sign_v045.py"
 
 for relative in \
+	ci/build-openwrt-sdk.sh \
 	xray-mitm/files/etc/init.d/xray-mitm \
 	xray-mitm/files/usr/libexec/xray-mitm-check \
 	xray-mitm/files/usr/libexec/xray-mitm/cert \

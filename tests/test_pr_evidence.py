@@ -138,7 +138,8 @@ class PrEvidenceTests(unittest.TestCase):
         self.write_checksums(artifact, list(package_bytes), apk=package_format == "apk")
         return artifact
 
-    def attach_build(self, artifact: Path, package_format: str, release: str, architecture: str) -> subprocess.CompletedProcess[str]:
+    def attach_build(self, artifact: Path, package_format: str, release: str, architecture: str,
+                     *sdk_args: str) -> subprocess.CompletedProcess[str]:
         return self.run_writer(
             "attach-build",
             "--repo", str(self.repo),
@@ -151,6 +152,7 @@ class PrEvidenceTests(unittest.TestCase):
             "--workflow", f"Build OpenWrt {package_format.upper()}",
             "--run-id", "987654321",
             "--sdk-action", "openwrt/gh-action-sdk@7fc2640243284ecc44f4a9c3f749a61746ee02cb",
+            *sdk_args,
             "--checksum-command", "sha256sum -c SHA256SUMS",
         )
 
@@ -348,6 +350,26 @@ class PrEvidenceTests(unittest.TestCase):
         recorded = next(item for item in doc["artifacts"] if item["name"] == "xray-mitm-1.0.apk")
         self.assertEqual(recorded["sha256"], expected)
         self.assertTrue(any(item.get("kind") == "github_action" for item in doc["checks"]))
+
+    def test_direct_sdk_build_records_verified_inputs(self) -> None:
+        self.assertEqual(self.create(result="BLOCKED", openwrt="required").returncode, 0)
+        artifact = self.package_fixture("ipk")
+        args = (artifact, "ipk", "24.10.8", "aarch64_cortex-a53")
+        image = "ghcr.io/openwrt/sdk@sha256:" + "a" * 64
+        upstream = "https://downloads.openwrt.org"
+        self.assertNotEqual(self.attach_build(*args, "--sdk-image", image).returncode, 0)
+        self.assertNotEqual(self.attach_build(*args, "--sdk-image", "sdk:latest",
+                                              "--sdk-upstream", upstream).returncode, 0)
+        result = self.attach_build(*args, "--sdk-image", image, "--sdk-upstream", upstream)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        doc = json.loads(self.evidence.read_text(encoding="utf-8"))
+        inputs = doc["builds"][0]["sdk_inputs"]
+        self.assertEqual(inputs["SDK_IMAGE"], image)
+        self.assertEqual(inputs["UPSTREAM_URL"], upstream)
+        self.assertNotIn("INDEX", inputs)
+        check = next(c for c in doc["checks"] if c["command"] == "sh ci/build-openwrt-sdk.sh")
+        self.assertEqual(check["kind"], "command")
+        self.assertEqual(check["inputs"], inputs)
 
     def test_attach_build_rejects_tampered_ipk_and_candidate_mismatch(self) -> None:
         self.assertEqual(self.create(result="BLOCKED", openwrt="required").returncode, 0)

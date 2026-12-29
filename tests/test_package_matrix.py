@@ -108,7 +108,7 @@ class PackageMatrixTests(unittest.TestCase):
         self.assertIn("name: Build OpenWrt 24.10 IPKs", workflow)
         self.assertIn("24.10.8", workflow)
         self.assertIn("aarch64_cortex-a53", workflow)
-        self.assertIn("openwrt/gh-action-sdk@", workflow)
+        self.assertIn("sh ci/build-openwrt-sdk.sh", workflow)
         self.assertIn("xray-mitm_*.ipk", workflow)
         self.assertIn("luci-app-xray-mitm_*.ipk", workflow)
         self.assertIn("PACKAGE_FORMAT", workflow)
@@ -146,8 +146,26 @@ class PackageMatrixTests(unittest.TestCase):
             self.assertNotIn(forbidden, workflow)
 
         self.assertRegex(workflow, r"uses: actions/checkout@[0-9a-f]{40}")
-        self.assertRegex(workflow, r"uses: openwrt/gh-action-sdk@[0-9a-f]{40}")
         self.assertRegex(workflow, r"uses: actions/upload-artifact@[0-9a-f]{40}")
+
+    def test_builds_use_verified_sdk_downloads(self) -> None:
+        helper = (ROOT / "ci/build-openwrt-sdk.sh").read_text(encoding="utf-8")
+        for workflow in (APK_WORKFLOW, IPK_WORKFLOW):
+            text = workflow.read_text(encoding="utf-8")
+            self.assertIn("run: sh ci/build-openwrt-sdk.sh", text)
+            self.assertIn('--sdk-image "$SDK_IMAGE" --sdk-upstream "$SDK_UPSTREAM"', text)
+            self.assertNotIn("uses: openwrt/gh-action-sdk@", text)
+        self.assertIn("upstream=https://downloads.openwrt.org", helper)
+        self.assertIn('-e "UPSTREAM_URL=$upstream"', helper)
+        self.assertRegex(helper, r"action=openwrt/gh-action-sdk@[0-9a-f]{40}")
+        self.assertEqual(len(re.findall(r"image=ghcr.io/openwrt/sdk@sha256:[0-9a-f]{64}", helper)), 2)
+        self.assertLess(helper.index("sha256sum -c -"), helper.index("docker run"))
+        self.assertIn('checkout --quiet --detach "$commit"', helper)
+        self.assertIn('chown -R 1000:1000 "$tmp/feed" "$tmp/output"', helper)
+        self.assertIn('-v "$tmp/feed:/feed"', helper)
+        self.assertNotIn('$GITHUB_WORKSPACE:/feed', helper)
+        self.assertNotIn("PRIVATE_KEY", helper)
+        self.assertNotIn("KEY_BUILD", helper)
 
     def test_24_10_path_filters_cover_evidence_helpers_and_tests(self) -> None:
         workflow = IPK_WORKFLOW.read_text(encoding="utf-8")

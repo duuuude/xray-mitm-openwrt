@@ -500,6 +500,21 @@ def attach_build(args: argparse.Namespace) -> None:
             }
         )
     document["artifacts"] = sorted(document["artifacts"], key=lambda item: (item["package_format"], item["name"]))
+    sdk_inputs = {
+        "ARCH": f"{architecture}-{release}",
+        "BUILD_LOG": "1",
+        "FEEDNAME": "xray_mitm",
+        **({"INDEX": "1"} if args.format == "apk" else {}),
+        "PACKAGES": "xray-mitm luci-app-xray-mitm",
+        "V": "s",
+    }
+    if args.sdk_image or args.sdk_upstream:
+        if not re.fullmatch(r"ghcr\.io/openwrt/sdk@sha256:[0-9a-f]{64}", args.sdk_image):
+            raise EvidenceError("The SDK image must be pinned to an official digest.")
+        if args.sdk_upstream != "https://downloads.openwrt.org":
+            raise EvidenceError("The SDK download host must be the official HTTPS endpoint.")
+        sdk_inputs.update(SDK_IMAGE=args.sdk_image, UPSTREAM_URL=args.sdk_upstream)
+
     document["builds"].append(
         {
             "architecture": architecture,
@@ -509,14 +524,7 @@ def attach_build(args: argparse.Namespace) -> None:
             "workflow": args.workflow,
             "run_id": args.run_id if args.run_id.isdigit() else "",
             "sdk_action": args.sdk_action,
-            "sdk_inputs": {
-                "ARCH": f"{architecture}-{release}",
-                "BUILD_LOG": "1",
-                "FEEDNAME": "xray_mitm",
-                **({"INDEX": "1"} if args.format == "apk" else {}),
-                "PACKAGES": "xray-mitm luci-app-xray-mitm",
-                "V": "s",
-            },
+            "sdk_inputs": sdk_inputs,
         }
     )
     document["builds"] = sorted(document["builds"], key=lambda item: (item["format"], item["release"], item["architecture"]))
@@ -524,17 +532,10 @@ def attach_build(args: argparse.Namespace) -> None:
         [
             {
                 "blocking": True,
-                "command": args.sdk_action,
+                "command": "sh ci/build-openwrt-sdk.sh" if args.sdk_image else args.sdk_action,
                 "exit_code": 0,
-                "inputs": {
-                    "ARCH": f"{architecture}-{release}",
-                    "BUILD_LOG": "1",
-                    "FEEDNAME": "xray_mitm",
-                    **({"INDEX": "1"} if args.format == "apk" else {}),
-                    "PACKAGES": "xray-mitm luci-app-xray-mitm",
-                    "V": "s",
-                },
-                "kind": "github_action",
+                "inputs": sdk_inputs,
+                "kind": "command" if args.sdk_image else "github_action",
                 "name": "Official OpenWrt SDK package build",
                 "result": "PASS",
             },
@@ -597,6 +598,8 @@ def parser() -> argparse.ArgumentParser:
     build_parser.add_argument("--workflow", required=True)
     build_parser.add_argument("--run-id", required=True)
     build_parser.add_argument("--sdk-action", required=True)
+    build_parser.add_argument("--sdk-image", default="")
+    build_parser.add_argument("--sdk-upstream", default="")
     build_parser.add_argument("--checksum-command", required=True)
     build_parser.set_defaults(function=attach_build)
     return root
