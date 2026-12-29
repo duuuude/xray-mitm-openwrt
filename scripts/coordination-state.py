@@ -30,7 +30,7 @@ DIGEST = re.compile(r"[0-9a-f]{64}\Z")
 
 def review_matches(lead: str, reviewer: str, *, repository: str, pr: int,
                    base: str, head: str, diff_sha256: str, assignment_id: str,
-                   assignment_sha256: str) -> bool:
+                   assignment_sha256: str, receipt_only: bool = False) -> bool:
     """Compare live inputs to the original assign-review seal, without reading a report."""
     if (repository != "duuuude/xray-mitm-openwrt" or type(pr) is not int or pr <= 0
             or not SHA.fullmatch(base) or not SHA.fullmatch(head) or base == head
@@ -44,6 +44,8 @@ def review_matches(lead: str, reviewer: str, *, repository: str, pr: int,
         "assignment_id": assignment_id, "repository": repository, "pr": pr,
         "base_sha": base, "candidate_sha": head, "diff_sha256": diff_sha256,
     }
+    if receipt_only:
+        expected["receipt_only_final"] = True
     encoded = json.dumps(expected, sort_keys=True, separators=(",", ":"), ensure_ascii=False)
     return hashlib.sha256(encoded.encode("utf-8")).hexdigest() == assignment_sha256
 
@@ -162,6 +164,7 @@ def main() -> int:
     parser.add_argument("--task-id")
     parser.add_argument("--assignment-id")
     parser.add_argument("--assignment-sha256")
+    parser.add_argument("--receipt-only", action="store_true")
     parser.add_argument("--diff-sha256")
     parser.add_argument("--repository")
     parser.add_argument("--pr", type=int)
@@ -172,6 +175,8 @@ def main() -> int:
     ci_args = (args.repository, args.pr, args.head, args.base, args.run_id)
     routing_args = (args.registry_sha256, args.role, args.task_id)
     assignment_args = (args.assignment_id, args.assignment_sha256, args.diff_sha256)
+    if args.receipt_only and not all(assignment_args):
+        parser.error("--receipt-only requires a complete review assignment")
     review = {}
     if args.role_registry:
         if not all(routing_args) or args.run_id is not None:
@@ -181,7 +186,7 @@ def main() -> int:
                 parser.error("only reviewer routing accepts a complete review assignment")
             review = dict(repository=args.repository, pr=args.pr, head=args.head, base=args.base,
                           diff_sha256=args.diff_sha256, assignment_id=args.assignment_id,
-                          assignment_sha256=args.assignment_sha256)
+                          assignment_sha256=args.assignment_sha256, receipt_only=args.receipt_only)
     elif not all(x is not None for x in ci_args) or any(x is not None for x in routing_args + assignment_args):
         parser.error("CI mode requires repository, PR, head, base and run IDs only")
     try:

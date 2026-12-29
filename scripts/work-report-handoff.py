@@ -833,12 +833,15 @@ def assign_review(args: argparse.Namespace) -> None:
             "pr": args.pr, "base_sha": args.base_sha, "candidate_sha": args.candidate_sha,
             "diff_sha256": digest, "source_task_id": args.source_task_id,
             "destination_task_id": args.destination_task_id,
+            **({"receipt_only_final": True} if args.receipt_only else {}),
         })
     print(json.dumps(doc, sort_keys=True))
 
 
 def _v2_assignment(args: argparse.Namespace, repo_fd: int, fd: int) -> dict[str, Any]:
     doc = _v2_load(fd, "assignment", args.assignment_id)
+    if "receipt_only_final" in doc and doc["receipt_only_final"] is not True:
+        raise HandoffError("Invalid assigned final format.")
     if (not DIGEST.fullmatch(args.assignment_sha256) or doc["sha256"] != args.assignment_sha256
             or doc.get("assignment_id") != args.assignment_id
             or doc.get("source_task_id") != args.source_task_id
@@ -958,15 +961,20 @@ def verify_review(args: argparse.Namespace) -> None:
                       "completion": "UNPROVEN", "protected_authority": "NONE"}, sort_keys=True))
 
 
+def _render_terminal_receipt(receipt: dict[str, Any]) -> str:
+    return V2_MARKER + json.dumps(receipt, sort_keys=True)
+
+
 def render_review(args: argparse.Namespace) -> None:
     with _v2_store(args) as (_, repo_fd, fd):
         assignment = _v2_assignment(args, repo_fd, fd)
         report = _v2_report(args, assignment, fd)
         receipt = _v2_terminal_receipt(args, assignment, report, repo_fd)
-    # The analysis prefix is optional in v2, but permits an unchanged v1
-    # report body in the same completed final during the dual-path pilot.
+    if assignment.get("receipt_only_final") and args.include_analysis:
+        raise HandoffError("Receipt-only assignment forbids an analysis prefix.")
+    # Older assignments and the dual-path pilot retain their original rendering.
     rendered = ((report["review"]["analysis"].rstrip("\n") + "\n") if args.include_analysis else "")
-    rendered += V2_MARKER + json.dumps(receipt, sort_keys=True) + "\n"
+    rendered += _render_terminal_receipt(receipt) + "\n"
     if len(rendered.encode("utf-8")) > MAX_REPORT_BYTES:
         raise HandoffError("Generated review final exceeds the terminal-reader budget.")
     sys.stdout.write(rendered)
@@ -976,6 +984,8 @@ def _v2_terminal_receipt(args: argparse.Namespace, assignment: dict[str, Any],
                          report: dict[str, Any], repo_fd: int) -> dict[str, Any]:
     receipt = _v2_receipt(assignment, report)
     if args.legacy_v1:
+        if assignment.get("receipt_only_final"):
+            raise HandoffError("Receipt-only assignment cannot use the legacy pilot.")
         legacy = _load_verified(repo_fd, args.source_task_id, args.destination_task_id,
                                 args.report_id, assignment["candidate_sha"])
         if legacy["report"] != report["review"]["analysis"]:
@@ -998,6 +1008,28 @@ def retract_review(args: argparse.Namespace) -> None:
     print(json.dumps(doc, sort_keys=True))
 
 
+def _receipt_message(message: str) -> str:
+    """Only strip structured citation metadata, never arbitrary text in its tags."""
+    body, marker, suffix = message.partition("\n<oai-mem-citation>")
+    if not marker:
+        return message
+    match = re.fullmatch(
+        r"\s*<citation_entries>([^<>]*)</citation_entries>\s*"
+        r"<rollout_ids>([^<>]*)</rollout_ids>\s*</oai-mem-citation>", suffix)
+    if not match:
+        raise HandoffError("Invalid review citation metadata.")
+    entries = match[1].strip().splitlines()
+    ids = match[2].strip().splitlines()
+    if not entries or not all(TASK_ID.fullmatch(line) for line in ids):
+        raise HandoffError("Invalid review citation metadata.")
+    for line in entries:
+        entry = re.fullmatch(
+            r"[\w./-]+\.md:([1-9][0-9]{0,8})-([1-9][0-9]{0,8})\|note=\[([^\[\]\r\n]+)\]", line)
+        if not entry or int(entry[2]) < int(entry[1]) or not entry[3].strip():
+            raise HandoffError("Invalid review citation entry.")
+    return body.rstrip()
+
+
 def complete_review(args: argparse.Namespace) -> None:
     if not args.confirm_final_reconciled:
         raise HandoffError("Lead must reconcile final context before recording pilot completion.")
@@ -1012,7 +1044,13 @@ def complete_review(args: argparse.Namespace) -> None:
         # Presentation fences/JSON whitespace may vary; additional authored
         # notes are never discarded. Citation metadata is not duplicated in
         # the authoritative structured report; no report reissue for it.
-        message = re.sub(r"\n<oai-mem-citation>\s*<citation_entries>[^<>]*</citation_entries>\s*<rollout_ids>[^<>]*</rollout_ids>\s*</oai-mem-citation>\s*$", "", message)
+        if assignment.get("receipt_only_final"):
+            message = _receipt_message(message)
+        else:
+            message = re.sub(r"\n<oai-mem-citation>\s*<citation_entries>[^<>]*</citation_entries>\s*<rollout_ids>[^<>]*</rollout_ids>\s*</oai-mem-citation>\s*$", "", message)
+        receipt = _v2_terminal_receipt(args, assignment, report, repo_fd)
+        if assignment.get("receipt_only_final") and message != _render_terminal_receipt(receipt):
+            raise HandoffError("Expected only the exact generated review receipt.")
         # A leading fence can be authoritative analysis content. Only a paired
         # whole-final fence is a wrapper; generated finals end in receipt JSON.
         # Exact analysis/receipt reconciliation below still rejects extra text.
@@ -1033,7 +1071,6 @@ def complete_review(args: argparse.Namespace) -> None:
         analysis = re.sub(r" {2}(?=\n)", "", report["review"]["analysis"]).strip()
         if prefix and prefix != analysis:
             raise HandoffError("Final contains post-report corrections or extra caveats; retract old review.")
-        receipt = _v2_terminal_receipt(args, assignment, report, repo_fd)
         if _strict_json(terminal) != receipt:
             raise HandoffError("Final terminal receipt does not match the review.")
         completed = datetime.fromisoformat(final["completed_at"].replace("Z", "+00:00"))
@@ -1140,6 +1177,8 @@ def parser() -> argparse.ArgumentParser:
             command.add_argument("--base-sha", required=True)
             command.add_argument("--candidate-sha", required=True)
             command.add_argument("--diff-sha256", required=True)
+            command.add_argument("--receipt-only", action="store_true",
+                                 help="Bind a receipt-only final to this new review assignment.")
         else:
             command.add_argument("--assignment-sha256", required=True)
             command.add_argument("--report-id", required=True)

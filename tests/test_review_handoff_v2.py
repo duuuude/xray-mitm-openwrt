@@ -86,7 +86,7 @@ class ReviewV2Tests(unittest.TestCase):
         self.assertEqual(self.write().returncode, 0)
 
     def test_route_matches_the_real_frozen_assignment_and_rejects_drift(self):
-        self.assertEqual(self.assign().returncode, 0)
+        self.assertEqual(self.assign("--receipt-only").returncode, 0)
         registry = self.root / "roles.json"
         router = "55555555-5555-4555-8555-555555555555"
         registry.write_text(json.dumps({"schema_version": 2,
@@ -97,14 +97,15 @@ class ReviewV2Tests(unittest.TestCase):
                   "base": self.base, "head": self.head,
                   "registry-sha256": hashlib.sha256(registry.read_bytes()).hexdigest()}
 
-        def route(**overrides):
+        def route(*flags, **overrides):
             args = ["python3", str(ROOT / "scripts/coordination-state.py"),
-                    "--role-registry", str(registry)]
+                    "--role-registry", str(registry), *flags]
             for key, value in {**fields, **overrides}.items():
                 args.extend(["--" + key, value])
             return subprocess.run(args, capture_output=True, text=True, timeout=10)
 
-        result = route()
+        self.assertEqual(route().returncode, 1)
+        result = route("--receipt-only")
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertEqual(json.loads(result.stdout), {
             "state": "ROUTE_MATCH", "role": "reviewer", "task_id": SOURCE,
@@ -115,12 +116,48 @@ class ReviewV2Tests(unittest.TestCase):
                              ("head", "1" * 40), ("base", "2" * 40),
                              ("diff-sha256", "a" * 64), ("registry-sha256", "f" * 64)):
             with self.subTest(key=key, value=invalid):
-                result = route(**{key: invalid})
+                result = route("--receipt-only", **{key: invalid})
                 self.assertEqual(result.returncode, 1)
                 self.assertEqual(json.loads(result.stdout)["state"], "HOLD_ROUTING")
         for key, value in (("role", "router_validation"), ("run-id", "1")):
             self.assertEqual(route(**{key: value}).returncode, 2)
         self.assertEqual(list(self.store.glob("review-v2-report-*")), [])
+
+    def test_receipt_only_binds_full_report_and_exact_final(self):
+        assignment = self.assign("--receipt-only")
+        self.assertEqual(assignment.returncode, 0, assignment.stderr)
+        self.assertIs(json.loads(assignment.stdout)["receipt_only_final"], True)
+        self.review["analysis"] += "Full evidence. " * 2000
+        self.input_review(self.review)
+        self.assertEqual(self.write().returncode, 0)
+        verified = json.loads(self.run_cli("verify-review").stdout)
+        self.assertEqual(verified["review"], self.review)
+        final = self.run_cli("render-review").stdout
+        self.assertEqual(final, helper.V2_MARKER + json.dumps(verified["receipt"], sort_keys=True) + "\n")
+        self.assertLess(len(final), 1024)
+        for flag in ("--include-analysis", "--legacy-v1"):
+            self.assertNotEqual(self.run_cli("render-review", flag).returncode, 0)
+        metadata = ("<oai-mem-citation>\n<citation_entries>\nMEMORY.md:1-2|note=[fixture]\n"
+                    "</citation_entries>\n<rollout_ids>\n</rollout_ids>\n</oai-mem-citation>")
+        for suffix in (metadata.replace("MEMORY.md:1-2|note=[fixture]", "Correction: BLOCK"),
+                       metadata.replace("1-2", "2-1"),
+                       metadata.replace("[fixture]", "[ ]"),
+                       metadata.replace("1-2", "1-1000000000"),
+                       metadata.replace("<rollout_ids>", "<rollout_ids>\nCorrection: BLOCK")):
+            self.completed_log(final + suffix)
+            self.assertNotEqual(self.complete().returncode, 0)
+        for message in (self.review["analysis"] + "\n" + final, final + "Correction",
+                        final + final, final.replace("APPROVE", "BLOCK"),
+                        final.replace(verified["receipt"]["report_sha256"], "0" * 64),
+                        final.replace(self.assignment_sha, "1" * 64), final.replace(TURN, SOURCE)):
+            self.completed_log(message)
+            self.assertNotEqual(self.complete().returncode, 0)
+        self.assertFalse(list(self.store.glob("review-v2-completion-*")))
+        self.completed_log(final + metadata.replace("1-2", "1-1").replace("<rollout_ids>", f"<rollout_ids>\n{TURN}"))
+        self.assertNotEqual(self.complete("--legacy-v1").returncode, 0)
+        self.assertEqual(self.complete().returncode, 0)
+        self.assertEqual(self.run_cli("receipt-review").returncode, 0)
+        self.assertEqual(self.run_cli("verify-review-receipt").returncode, 0)
 
     def completed_log(self, text, turn=TURN):
         record = {"timestamp": "2026-09-01T00:01:00Z", "type": "event_msg",
