@@ -458,8 +458,11 @@ task to bypass the limit, duplicate an active request, or ask the owner to relay
 the report. If automatic follow-up cannot be scheduled or verified, tell the
 owner that it remains pending and what action is needed.
 
-For formal review-v2 handoffs use `verify-review`, `render-review --include-analysis`,
+For new review-v2 handoffs use `assign-review --receipt-only`, matching routing,
+`verify-review` for the full report and `render-review` for the exact receipt line.
+Lead reconciles the full report and completed turn before running
 `complete-review`, `receipt-review` and `verify-review-receipt` per HANDOFF.md.
+Keep original rendering for existing assignments.
 The v1 read and ACK commands below apply only to generic-v1 and preserved
 legacy contracts. Apply the identity, safety and reconciliation checks to both.
 

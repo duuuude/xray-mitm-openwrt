@@ -173,7 +173,12 @@ class WorkHandoffContractTests(unittest.TestCase):
         self.assertIn("`Source task thread ID`", reviewer)
         self.assertIn("`Lead task thread ID`", reviewer)
         self.assertIn("`Report ID`", reviewer)
-        self.assertIn("artifact receipt plus the full report", " ".join(reviewer.split()))
+        normalized = " ".join(reviewer.split())
+        self.assertIn("`receipt_only_final` field to be true", normalized)
+        self.assertIn("Return only the exact `render-review` line", normalized)
+        self.assertIn("Keep the full analysis in the report", normalized)
+        self.assertIn("Lead reads the complete verified report", normalized)
+        self.assertNotIn("--include-analysis", reviewer)
         self.assertIn("HANDOFF DELIVERY FAILED", reviewer)
 
     def test_review_gate_waits_for_terminal_turn_and_reconciles_context(self) -> None:
