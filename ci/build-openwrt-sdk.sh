@@ -26,20 +26,26 @@ esac
 printf '%s\n' "$image" | grep -Eq '^ghcr\.io/openwrt/sdk@sha256:[0-9a-f]{64}$'
 
 tmp=$(mktemp -d "$RUNNER_TEMP/openwrt-sdk.XXXXXXXX")
-trap 'rm -rf "$tmp"' EXIT
+trap 'sudo rm -rf -- "$tmp"' EXIT
 curl --proto '=https' --proto-redir '=https' -fsSL --retry 2 --max-time 60 \
     "https://raw.githubusercontent.com/${action%@*}/${action#*@}/entrypoint.sh" \
     -o "$tmp/entrypoint.sh"
 printf '%s  %s\n' e78cc3ca3ffe9a15d47096e2e9a2aa07399a22a77acdca31f4e5aef2fa0e6a9c \
     "$tmp/entrypoint.sh" | sha256sum -c -
 chmod 644 "$tmp/entrypoint.sh"
+
+# The SDK formats files in place and checks the Git diff as its build user.
+# Give it a private checkout with history for LuCI version generation.
+commit=$(git -C "$GITHUB_WORKSPACE" rev-parse HEAD)
+git clone --quiet --no-local --no-checkout "$GITHUB_WORKSPACE" "$tmp/feed"
+git -C "$tmp/feed" checkout --quiet --detach "$commit"
 mkdir "$tmp/output"
-sudo chown 1000:1000 "$tmp/output"
+sudo chown -R 1000:1000 "$tmp/feed" "$tmp/output"
 
 docker run --rm --platform linux/amd64 --entrypoint /bin/bash \
     -e "UPSTREAM_URL=$upstream" -e BUILD_LOG -e FEEDNAME -e PACKAGES -e V -e INDEX \
     -v "$tmp/entrypoint.sh:/entrypoint.sh:ro" \
-    -v "$GITHUB_WORKSPACE:/feed:ro" -v "$tmp/output:/artifacts" \
+    -v "$tmp/feed:/feed" -v "$tmp/output:/artifacts" \
     "$image" /entrypoint.sh
 
 test ! -e "$GITHUB_WORKSPACE/bin"

@@ -160,6 +160,10 @@ class PackageMatrixTests(unittest.TestCase):
         self.assertRegex(helper, r"action=openwrt/gh-action-sdk@[0-9a-f]{40}")
         self.assertEqual(len(re.findall(r"image=ghcr.io/openwrt/sdk@sha256:[0-9a-f]{64}", helper)), 2)
         self.assertLess(helper.index("sha256sum -c -"), helper.index("docker run"))
+        self.assertIn('checkout --quiet --detach "$commit"', helper)
+        self.assertIn('chown -R 1000:1000 "$tmp/feed" "$tmp/output"', helper)
+        self.assertIn('-v "$tmp/feed:/feed"', helper)
+        self.assertNotIn('$GITHUB_WORKSPACE:/feed', helper)
         self.assertNotIn("PRIVATE_KEY", helper)
         self.assertNotIn("KEY_BUILD", helper)
 
