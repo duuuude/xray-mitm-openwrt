@@ -110,7 +110,7 @@ jobs:
   build:
     needs: validate
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 60
     steps:
       - name: Check out source
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -127,9 +127,8 @@ jobs:
           path: ${{ runner.temp }}/pr-evidence
 
       - name: Build noarch packages with the official OpenWrt SDK
-        uses: openwrt/gh-action-sdk@7fc2640243284ecc44f4a9c3f749a61746ee02cb # v11
+        run: sh ci/build-openwrt-sdk.sh
         env:
-          ARCH: ${{ env.SDK_ARCH }}-${{ env.OPENWRT_RELEASE }}
           BUILD_LOG: "1"
           FEEDNAME: xray_mitm
           INDEX: "1"
@@ -203,7 +202,8 @@ jobs:
             --architecture "$SDK_ARCH" \
             --workflow "$GITHUB_WORKFLOW" \
             --run-id "$GITHUB_RUN_ID" \
-            --sdk-action "openwrt/gh-action-sdk@7fc2640243284ecc44f4a9c3f749a61746ee02cb" \
+            --sdk-action "$SDK_ACTION" \
+            --sdk-image "$SDK_IMAGE" --sdk-upstream "$SDK_UPSTREAM" \
             --checksum-command "sha256sum -c PACKAGE_SHA256SUMS && sha256sum -c SHA256SUMS"
 
       - name: Upload APK artifact

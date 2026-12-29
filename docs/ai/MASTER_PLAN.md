@@ -1,6 +1,6 @@
 # Xray MITM OpenWrt — Master Plan
 
-Milestone roadmap last audited on 2026-12-28.
+Milestone roadmap last audited on 2026-12-29.
 
 This plan is based on the actual canonical repository, not on an earlier plan
 or historical checkout.
@@ -11,8 +11,8 @@ The authoritative source is:
 
 - Repository: `https://github.com/duuuude/xray-mitm-openwrt.git`
 - Public branch: `main`
-- Review/audit baseline: `803464620f5600891290c81032d7bb13e88e2954`, observed
-  on main after PR #128 on 2026-12-28.
+- Review/audit baseline: `f73c0e5c3803461e8cc030670dea1bff93fa1930`, observed
+  on main after PR #129 on 2026-12-29.
 - Published package baseline: [v0.4.10](https://github.com/duuuude/xray-mitm-openwrt/releases/tag/v0.4.10),
   `0.4.10-r1`, for OpenWrt 25.12/APK.
 - Canonical clone root: `<repo-root>`
@@ -67,6 +67,20 @@ pair from that build with a disposable local index. It installed PassWall2
 default. Standalone setup, certificate validation, stop and restart passed.
 Xray resumed listening on loopback. PassWall2 stayed disabled with no boot
 links or active service and byte-identical settings.
+
+### Release preparation and SDK downloads
+
+[PR #129](https://github.com/duuuude/xray-mitm-openwrt/pull/129) prepared
+v0.4.11. The candidate passed both builds and isolated OpenWrt checks.
+The owner approved the temporary AX4200 UI preview after restoration.
+Preflight passed on main, but the [APK](https://github.com/duuuude/xray-mitm-openwrt/actions/runs/52394445233)
+and [IPK](https://github.com/duuuude/xray-mitm-openwrt/actions/runs/52394445103)
+builds failed during SDK setup on both attempts.
+
+[Runner diagnostics](https://github.com/duuuude/xray-mitm-openwrt/actions/runs/52474570759)
+found HTTP 401 for both checksum files and their signatures on the SDK
+mirror. The official downloads host returned HTTP 200 for all four files.
+Both builds now select that host explicitly and retain SDK verification.
 
 ## Published milestone — v0.4.10 published on 2026-12-27
 
@@ -1142,7 +1156,7 @@ A documentation milestone does not itself initiate this release sequence.
 
 ## Recommended next state change
 
-Verify the v0.4.11 preparation changes through independent review and CI.
+Verify the SDK download fix through independent review and both builds.
 After an authorized merge, run release preflight on synchronized main and
 verify both package builds against that commit. Keep the public installer
 pins on v0.4.10 until publication and verification of a new release.
