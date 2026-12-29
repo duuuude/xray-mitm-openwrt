@@ -137,6 +137,12 @@ class ReviewV2Tests(unittest.TestCase):
         self.assertLess(len(final), 1024)
         for flag in ("--include-analysis", "--legacy-v1"):
             self.assertNotEqual(self.run_cli("render-review", flag).returncode, 0)
+        metadata = ("<oai-mem-citation>\n<citation_entries>\nMEMORY.md:1-2|note=[fixture]\n"
+                    "</citation_entries>\n<rollout_ids>\n</rollout_ids>\n</oai-mem-citation>")
+        for suffix in (metadata.replace("MEMORY.md:1-2|note=[fixture]", "Correction: BLOCK"),
+                       metadata.replace("<rollout_ids>", "<rollout_ids>\nCorrection: BLOCK")):
+            self.completed_log(final + suffix)
+            self.assertNotEqual(self.complete().returncode, 0)
         for message in (self.review["analysis"] + "\n" + final, final + "Correction",
                         final + final, final.replace("APPROVE", "BLOCK"),
                         final.replace(verified["receipt"]["report_sha256"], "0" * 64),
@@ -144,7 +150,7 @@ class ReviewV2Tests(unittest.TestCase):
             self.completed_log(message)
             self.assertNotEqual(self.complete().returncode, 0)
         self.assertFalse(list(self.store.glob("review-v2-completion-*")))
-        self.completed_log(final)
+        self.completed_log(final + metadata)
         self.assertNotEqual(self.complete("--legacy-v1").returncode, 0)
         self.assertEqual(self.complete().returncode, 0)
         self.assertEqual(self.run_cli("receipt-review").returncode, 0)

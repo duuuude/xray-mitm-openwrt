@@ -159,6 +159,9 @@ findings and conflicts remain mandatory in the private report. Lead reads the
 complete `verify-review COMMON` output, checks all findings and caveats, and
 compares the completed turn against the locally generated line. Only outer
 whitespace and trailing well-formed memory-citation metadata are ignored.
+The optional metadata must contain one or more single-line entries in the
+form `MEMORY.md:1-2|note=[summary]` and zero or more canonical rollout UUIDs,
+one per line. Free text inside either list blocks completion.
 Extra text, changed formatting or an analysis prefix blocks completion.
 Any correction requires retraction and a new report under the existing rules.
 

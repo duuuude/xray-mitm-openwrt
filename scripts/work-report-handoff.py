@@ -1008,6 +1008,25 @@ def retract_review(args: argparse.Namespace) -> None:
     print(json.dumps(doc, sort_keys=True))
 
 
+def _receipt_message(message: str) -> str:
+    """Only strip structured citation metadata, never arbitrary text in its tags."""
+    body, marker, suffix = message.partition("\n<oai-mem-citation>")
+    if not marker:
+        return message
+    match = re.fullmatch(
+        r"\s*<citation_entries>([^<>]*)</citation_entries>\s*"
+        r"<rollout_ids>([^<>]*)</rollout_ids>\s*</oai-mem-citation>", suffix)
+    if not match:
+        raise HandoffError("Invalid review citation metadata.")
+    entries = match[1].strip().splitlines()
+    ids = match[2].strip().splitlines()
+    if not entries or not all(re.fullmatch(
+            r"[\w./-]+\.md:[1-9]\d*-[1-9]\d*\|note=\[[^\[\]\r\n]+\]", line)
+            for line in entries) or not all(TASK_ID.fullmatch(line) for line in ids):
+        raise HandoffError("Invalid review citation metadata.")
+    return body.rstrip()
+
+
 def complete_review(args: argparse.Namespace) -> None:
     if not args.confirm_final_reconciled:
         raise HandoffError("Lead must reconcile final context before recording pilot completion.")
@@ -1022,7 +1041,10 @@ def complete_review(args: argparse.Namespace) -> None:
         # Presentation fences/JSON whitespace may vary; additional authored
         # notes are never discarded. Citation metadata is not duplicated in
         # the authoritative structured report; no report reissue for it.
-        message = re.sub(r"\n<oai-mem-citation>\s*<citation_entries>[^<>]*</citation_entries>\s*<rollout_ids>[^<>]*</rollout_ids>\s*</oai-mem-citation>\s*$", "", message)
+        if assignment.get("receipt_only_final"):
+            message = _receipt_message(message)
+        else:
+            message = re.sub(r"\n<oai-mem-citation>\s*<citation_entries>[^<>]*</citation_entries>\s*<rollout_ids>[^<>]*</rollout_ids>\s*</oai-mem-citation>\s*$", "", message)
         receipt = _v2_terminal_receipt(args, assignment, report, repo_fd)
         if assignment.get("receipt_only_final") and message != _render_terminal_receipt(receipt):
             raise HandoffError("Expected only the exact generated review receipt.")
