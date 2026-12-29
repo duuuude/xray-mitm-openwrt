@@ -76,8 +76,10 @@ installer-test change still gets PR validation and cross-platform checks, but
 does not require a PR SDK build. A mixed change touching a package still does.
 When adding a build input, update both trigger lists, the release validator
 and scheduling tests together.
-Changes to `CHANGELOG.md` on main schedule both APK and IPK builds. A PR
-that changes only the changelog skips both SDK builds. A future
+Changes to `CHANGELOG.md` or `docs/ai/MASTER_PLAN.md` on main schedule both
+APK and IPK builds. A PR limited to those files skips both SDK builds.
+This lets a final roadmap reconciliation point to the audited main commit
+and produce builds for the new merge commit. A future
 release-preparation main commit must have a successful
 **push/main build at that exact SHA** before it is tagged. The publisher still
 rejects older-head, PR and dispatch artifacts. If main advances for documentation

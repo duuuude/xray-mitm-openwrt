@@ -9,6 +9,7 @@ on:
       - "ci/**"
       # Release-preparation metadata must produce a qualifying push/main build.
       - "CHANGELOG.md"
+      - "docs/ai/MASTER_PLAN.md"
       - "install.sh"
       - "luci-app-xray-mitm/**"
       - "scripts/check-pr.sh"

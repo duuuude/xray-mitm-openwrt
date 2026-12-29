@@ -439,11 +439,9 @@ def check_workflow(root: Path, errors: list[str]) -> None:
         for path in APK_BUILD_TRIGGER_PATHS:
             if f'      - "{path}"' not in paths:
                 errors.append(f"{relative} {event} is missing package-build path filter {path}")
-        for path in ("docs/ai/MASTER_PLAN.md", "scripts/**", "tests/**"):
+        for path in ("scripts/**", "tests/**"):
             if f'      - "{path}"' in paths:
                 errors.append(f"{relative} {event} has unnecessary package-build path filter {path}")
-    if '      - "CHANGELOG.md"' not in push_trigger:
-        errors.append(f"{relative} must build exact main release-preparation commits")
     for required in (
         "install.sh",
         "PACKAGES",
@@ -517,6 +515,18 @@ def check_workflow(root: Path, errors: list[str]) -> None:
 
     relative = ".github/workflows/build-24-10.yml"
     text = (root / relative).read_text(encoding="utf-8", errors="replace")
+    ipk_push = text.partition("  push:\n")[2].partition("\n\npermissions:")[0]
+    ipk_pr = text.partition("  pull_request:\n")[2].partition("  push:\n")[0]
+    for workflow, push, pr in (
+        (".github/workflows/build.yml", push_trigger, pr_trigger),
+        (relative, ipk_push, ipk_pr),
+    ):
+        for path in ("CHANGELOG.md", "docs/ai/MASTER_PLAN.md"):
+            entry = f'      - "{path}"'
+            if entry not in push.splitlines():
+                errors.append(f"{workflow} must build main release-preparation changes to {path}")
+            if entry in pr.splitlines():
+                errors.append(f"{workflow} must skip documentation-only PR builds for {path}")
     for required in (
         "24.10.8",
         "aarch64_cortex-a53",

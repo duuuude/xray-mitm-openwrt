@@ -796,8 +796,8 @@ owner-approved merge before selecting another PR.
 - `scripts/validate-release.sh` runs the offline validator and layered shell,
   Python, and frontend checks.
 - Every PR to main receives exact-source **PR validation**. APK and IPK SDK
-  lanes run only for their applicable paths; docs-only reconciliation does
-  not require a new package artifact or a new release.
+  lanes skip documentation-only PRs. A main push changing the roadmap or
+  changelog triggers both builds for that exact commit.
 - `scripts/release-preflight.sh` is intentionally non-destructive and checks
   main, cleanliness, remote identity, synchronization, version/changelog/tag
   state, and full validation.

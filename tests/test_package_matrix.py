@@ -85,14 +85,14 @@ class PackageMatrixTests(unittest.TestCase):
         self.assertNotIn('      - "scripts/**"', workflow)
         self.assertNotIn('      - "tests/**"', workflow)
         self.assertNotIn('      - "docs/**"', workflow)
-        self.assertNotIn('      - "docs/ai/MASTER_PLAN.md"', workflow)
 
     def test_release_preparation_still_gets_exact_main_build_without_docs_pr_builds(self) -> None:
         workflow = APK_WORKFLOW.read_text(encoding="utf-8")
         push = workflow.split("  push:\n", 1)[1].split("  pull_request:\n", 1)[0]
         pr = workflow.split("  pull_request:\n", 1)[1].split("  workflow_dispatch:\n", 1)[0]
-        self.assertIn('      - "CHANGELOG.md"', push)
-        self.assertNotIn('      - "CHANGELOG.md"', pr)
+        for path in ("CHANGELOG.md", "docs/ai/MASTER_PLAN.md"):
+            self.assertIn(f'      - "{path}"', push)
+            self.assertNotIn(f'      - "{path}"', pr)
         for trigger in (push, pr):
             self.assertIn('      - "xray-mitm/**"', trigger)
             self.assertIn('      - "luci-app-xray-mitm/**"', trigger)
@@ -184,6 +184,9 @@ class PackageMatrixTests(unittest.TestCase):
             "tests/test_check_pr.py",
             "tests/test_pr_evidence.py",
         )
+        for path in ("CHANGELOG.md", "docs/ai/MASTER_PLAN.md"):
+            self.assertIn(f'      - "{path}"', trigger_blocks["push"])
+            self.assertNotIn(f'      - "{path}"', trigger_blocks["pull_request"])
         for trigger, block in trigger_blocks.items():
             with self.subTest(trigger=trigger):
                 self.assertIn("    paths:\n", block)

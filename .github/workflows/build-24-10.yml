@@ -24,6 +24,7 @@ on:
       - ".github/workflows/build-24-10.yml"
       - "ci/**"
       - "CHANGELOG.md"
+      - "docs/ai/MASTER_PLAN.md"
       - "luci-app-xray-mitm/**"
       - "scripts/check-pr.sh"
       - "scripts/pr-evidence.py"

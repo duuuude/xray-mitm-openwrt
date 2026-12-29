@@ -309,6 +309,12 @@ class PrEvidenceTests(unittest.TestCase):
                 gates = json.loads(self.evidence.read_text())["package_gates"]
                 self.assertEqual([gate["status"] for gate in gates], expected)
                 self.assertTrue(all(gate["performed"] is False for gate in gates))
+                if path == "docs/ai/MASTER_PLAN.md":
+                    with patch.dict(self.env, {"GITHUB_EVENT_NAME": "push"}):
+                        self.assertEqual(self.create().returncode, 0)
+                        self.assertEqual(self.verify_source().returncode, 0)
+                        gates = json.loads(self.evidence.read_text())["package_gates"]
+                        self.assertEqual([gate["status"] for gate in gates], ["required"] * 2)
                 self.git("reset", "--hard", old_candidate)
                 self.candidate_sha = old_candidate
         workflow = self.repo / ".github/workflows/build.yml"
