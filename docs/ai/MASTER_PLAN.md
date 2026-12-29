@@ -11,8 +11,8 @@ The authoritative source is:
 
 - Repository: `https://github.com/duuuude/xray-mitm-openwrt.git`
 - Public branch: `main`
-- Review/audit baseline: `0e1605fb92371fef96519467f22964aa51f23589`, observed
-  on main after PR #131 on 2026-12-29.
+- Review/audit baseline: `6360c586d625c818a5b7389c91a6d33de5bc3599`, observed
+  on main after PR #133 on 2026-12-29.
 - Published package baseline: [v0.4.10](https://github.com/duuuude/xray-mitm-openwrt/releases/tag/v0.4.10),
   `0.4.10-r1`, for OpenWrt 25.12/APK.
 - Canonical clone root: `<repo-root>`
@@ -101,9 +101,20 @@ index, installer checksum and promotion checks passed.
 
 These results apply to `8515a85`. The roadmap-only merge in
 [PR #131](https://github.com/duuuude/xray-mitm-openwrt/pull/131) skipped
-both package workflows. The v0.4.11 changelog now records the SDK fix.
-Its update on main triggers both builds. The publisher requires a
-successful APK push build for the exact tagged main commit.
+both package workflows. [PR #132](https://github.com/duuuude/xray-mitm-openwrt/pull/132)
+added the SDK fix to the v0.4.11 changelog. Preflight passed on
+`ff9c569` and both [APK](https://github.com/duuuude/xray-mitm-openwrt/actions/runs/52505927470)
+and [IPK](https://github.com/duuuude/xray-mitm-openwrt/actions/runs/52505927416)
+artifacts were verified. The changelog change left the roadmap stale.
+
+[PR #133](https://github.com/duuuude/xray-mitm-openwrt/pull/133) added
+the roadmap to both main push filters and updated the validator, tests
+and evidence guidance. The owner accepted the verified review for
+`866ab88` under a one-time exception after final delivery failed.
+The merge preserved the package sources, installer and changelog.
+The roadmap-only reconciliation now triggers both builds on main.
+The publisher requires a successful APK push build for the exact tagged
+main commit.
 
 ## Published milestone — v0.4.10 published on 2026-12-27
 
@@ -1179,7 +1190,7 @@ A documentation milestone does not itself initiate this release sequence.
 
 ## Recommended next state change
 
-After the release notes review and an authorized merge, check roadmap freshness
+After an authorized merge of this roadmap update, check roadmap freshness
 and run release preflight on synchronized main. Verify fresh APK and IPK
 push artifacts for the final commit. A manual build cannot qualify for
 promotion. Obtain separate owner approval for signing and publication.
