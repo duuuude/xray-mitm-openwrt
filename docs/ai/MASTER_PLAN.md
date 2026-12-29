@@ -11,8 +11,8 @@ The authoritative source is:
 
 - Repository: `https://github.com/duuuude/xray-mitm-openwrt.git`
 - Public branch: `main`
-- Review/audit baseline: `f73c0e5c3803461e8cc030670dea1bff93fa1930`, observed
-  on main after PR #129 on 2026-12-29.
+- Review/audit baseline: `8515a85a6c7340f37baa0f73ae466e56dc991acc`, observed
+  on main after PR #130 on 2026-12-29.
 - Published package baseline: [v0.4.10](https://github.com/duuuude/xray-mitm-openwrt/releases/tag/v0.4.10),
   `0.4.10-r1`, for OpenWrt 25.12/APK.
 - Canonical clone root: `<repo-root>`
@@ -81,6 +81,28 @@ builds failed during SDK setup on both attempts.
 found HTTP 401 for both checksum files and their signatures on the SDK
 mirror. The official downloads host returned HTTP 200 for all four files.
 Both builds now select that host explicitly and retain SDK verification.
+
+### v0.4.11 preflight and main artifacts
+
+[PR #130](https://github.com/duuuude/xray-mitm-openwrt/pull/130) fixed
+SDK downloads and gave the SDK a private writable checkout for its Git
+and formatting checks. The owner accepted the verified independent review
+for `5c54934` under a one-time exception after final delivery failed.
+The merge matched the reviewed tree. Package sources, the installer and
+the changelog matched the PR #129 candidate.
+
+Release preflight passed on `8515a85` with 397 Python tests, frontend
+checks and syntax checks. The [APK push build](https://github.com/duuuude/xray-mitm-openwrt/actions/runs/52492652712)
+for OpenWrt 25.12.5 and the [IPK push build](https://github.com/duuuude/xray-mitm-openwrt/actions/runs/52492652790)
+for 24.10.8 verified the OpenWrt signatures and SDK checksums. Both
+unsigned bundles contained core `0.4.11-r1` and LuCI `26.362.64868~bd1dea8`.
+The package and evidence archives matched their GitHub digests. The APK
+index, installer checksum and promotion checks passed.
+
+These results apply to `8515a85`. The publisher requires a successful
+APK push build for the exact tagged main commit. A roadmap-only merge
+changes that commit and skips the package workflows. Obtain qualifying
+builds on the final main commit and repeat preflight before signing.
 
 ## Published milestone — v0.4.10 published on 2026-12-27
 
@@ -1156,10 +1178,12 @@ A documentation milestone does not itself initiate this release sequence.
 
 ## Recommended next state change
 
-Verify the SDK download fix through independent review and both builds.
-After an authorized merge, run release preflight on synchronized main and
-verify both package builds against that commit. Keep the public installer
-pins on v0.4.10 until publication and verification of a new release.
+After the roadmap review and an authorized merge, check roadmap freshness
+and run release preflight on synchronized main. Verify fresh APK and IPK
+push artifacts for the final commit. A manual build cannot qualify for
+promotion. Obtain separate owner approval for signing and publication.
+Keep the public installer pins on v0.4.10 until v0.4.11 is published and
+verified.
 
 Refresh the roadmap guard before selecting subsequent work. Reconcile new
 milestones without repeating completed release or review tasks.
