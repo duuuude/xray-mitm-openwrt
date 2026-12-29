@@ -1,0 +1,42 @@
+name: OpenWrt SDK download diagnosis
+on:
+  push:
+    branches: [diag/sdk-runner-0411]
+    paths: [.github/workflows/sdk-diagnosis.yml]
+
+permissions: {}
+
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - target: apk
+            image: ghcr.io/openwrt/sdk@sha256:2f787eb8673ca6bd5b408154486590ad60770f3ac4e8a85de929cf3f76dbe24d
+          - target: ipk
+            image: ghcr.io/openwrt/sdk@sha256:193c2f64565573cfe8b4a746759cf8bb0efa95c1d7ee4318832323e608d4ef4f
+    steps:
+      - name: Check the exact SDK image and public download endpoints
+        env:
+          IMAGE: ${{ matrix.image }}
+        run: |
+          docker run --rm --entrypoint bash "$IMAGE" -eu -c '
+            test -f setup.sh
+            grep -E "FILE_HOST|DOWNLOAD_PATH|DOWNLOAD_FILE|wget" setup.sh
+            printf "Target %s, release %s, host %s\n" "$TARGET" "$VERSION_PATH" "${FILE_HOST:-downloads.openwrt.org}"
+            host=${UPSTREAM_URL:-${FILE_HOST:-https://downloads.openwrt.org}}
+            base="$VERSION_PATH/targets/$TARGET"
+            for origin in "$host" https://downloads.openwrt.org https://mirror-03.infra.openwrt.org; do
+              for file in sha256sums sha256sums.asc; do
+                url="$origin/$base/$file"
+                echo "$url"
+                status=0
+                wget -S -t 1 -T 15 -O /dev/null "$url" 2>&1 | grep -Ei "HTTP/|location:|authentication failed|error |failed:" || :
+                wget -nv -t 1 -T 15 -O /dev/null "$url" || status=$?
+                echo "wget exit $status"
+              done
+            done
+          '
