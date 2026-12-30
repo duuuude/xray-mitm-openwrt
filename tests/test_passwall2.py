@@ -153,8 +153,8 @@ class PassWall2Fixture(unittest.TestCase):
             "#!/bin/sh\n"
             "[ ! -e /dev/fd/9 ] || exit 70\n"
             "case \"${1:-}\" in\n"
-            "  stop) exit 0 ;;\n"
-            "  start) printf 'restart\\n' >>\"$XRAY_MITM_TEST_ROOT/tmp/restarts\" ;;\n"
+            "  stop) touch \"$XRAY_MITM_TEST_ROOT/tmp/stopped\" ;;\n"
+            "  start) rm -f \"$XRAY_MITM_TEST_ROOT/tmp/stopped\"; printf 'restart\\n' >>\"$XRAY_MITM_TEST_ROOT/tmp/restarts\" ;;\n"
             "  *) exit 64 ;;\n"
             "esac\n",
             encoding="utf-8",
@@ -196,7 +196,7 @@ class PassWall2Fixture(unittest.TestCase):
         (fake_bin / "busybox").write_text(
             '#!/bin/sh\n'
             'case "$1" in\n'
-            '  pgrep) printf "123\\n" ;;\n'
+            '  pgrep) test ! -e "$XRAY_MITM_TEST_ROOT/tmp/stopped" || exit 1; printf "123\\n" ;;\n'
             '  netstat) printf "tcp 0 0 127.0.0.1:1070 0.0.0.0:* LISTEN 123/xray\\n" ;;\n'
             '  *) exit 1 ;;\n'
             'esac\n'
@@ -758,8 +758,8 @@ class PassWall2Fixture(unittest.TestCase):
         app.write_text(
             "#!/bin/sh\n"
             "case \"${1:-}\" in\n"
-            "  stop) exit 0 ;;\n"
-            "  start) touch \"$XRAY_MITM_TEST_ROOT/tmp/restart-started\"; "
+            "  stop) touch \"$XRAY_MITM_TEST_ROOT/tmp/stopped\" ;;\n"
+            "  start) rm -f \"$XRAY_MITM_TEST_ROOT/tmp/stopped\"; touch \"$XRAY_MITM_TEST_ROOT/tmp/restart-started\"; "
             "while [ ! -e \"$XRAY_MITM_TEST_ROOT/tmp/restart-release\" ]; do sleep 0.05; done; "
             "printf 'restart\\n' >>\"$XRAY_MITM_TEST_ROOT/tmp/restarts\" ;;\n"
             "  *) exit 64 ;;\n"
@@ -905,8 +905,9 @@ class PassWall2Fixture(unittest.TestCase):
             "#!/bin/sh\n"
             "[ ! -e /dev/fd/9 ] || exit 70\n"
             "case \"${1:-}\" in\n"
-            "  stop) exit 0 ;;\n"
+            "  stop) touch \"$XRAY_MITM_TEST_ROOT/tmp/stopped\" ;;\n"
             "  start)\n"
+            "    rm -f \"$XRAY_MITM_TEST_ROOT/tmp/stopped\"\n"
             "    printf 'attempt\\n' >>\"$XRAY_MITM_TEST_ROOT/tmp/restart-attempts\"\n"
             "    if grep -q xray_mitm_vpn_overrides \"$XRAY_MITM_TEST_ROOT/etc/config/passwall2\"; then\n"
             "      sleep 10\n"
@@ -941,8 +942,9 @@ class PassWall2Fixture(unittest.TestCase):
             "#!/bin/sh\n"
             "[ ! -e /dev/fd/9 ] || exit 70\n"
             "case \"${1:-}\" in\n"
-            "  stop) exit 0 ;;\n"
+            "  stop) touch \"$XRAY_MITM_TEST_ROOT/tmp/stopped\" ;;\n"
             "  start)\n"
+            "    rm -f \"$XRAY_MITM_TEST_ROOT/tmp/stopped\"\n"
             "    printf 'restart\\n' >>\"$XRAY_MITM_TEST_ROOT/tmp/restarts\"\n"
             "    exit 1\n"
             "    ;;\n"
@@ -965,8 +967,9 @@ class PassWall2Fixture(unittest.TestCase):
             "#!/bin/sh\n"
             "[ ! -e /dev/fd/9 ] || exit 70\n"
             "case \"${1:-}\" in\n"
-            "  stop) exit 0 ;;\n"
+            "  stop) touch \"$XRAY_MITM_TEST_ROOT/tmp/stopped\" ;;\n"
             "  start)\n"
+            "    rm -f \"$XRAY_MITM_TEST_ROOT/tmp/stopped\"\n"
             "    printf 'attempt\\n' >>\"$XRAY_MITM_TEST_ROOT/tmp/restart-attempts\"\n"
             "    sleep 10\n"
             "    ;;\n"
@@ -1019,7 +1022,7 @@ class PassWall2Fixture(unittest.TestCase):
         busybox.write_text(
             '#!/bin/sh\n'
             'case "$1" in\n'
-            '  pgrep) printf "123\\n" ;;\n'
+            '  pgrep) test ! -e "$XRAY_MITM_TEST_ROOT/tmp/stopped" || exit 1; printf "123\\n" ;;\n'
             '  netstat)\n'
             '    owner=123/xray\n'
             '    if grep -q xray_mitm_services "$XRAY_MITM_TEST_ROOT/etc/config/passwall2"; then owner=456/xray; fi\n'
@@ -1032,6 +1035,32 @@ class PassWall2Fixture(unittest.TestCase):
         self.assertEqual(result["error"], "service_restart_failed")
         self.assertEqual(self.config.read_bytes(), self.original)
         self.assertEqual(self.restart_count(), 2)
+        state = self.root / "etc/xray-mitm/passwall2-routing"
+        self.assertFalse((state / "recovery").exists())
+        self.assertFalse((state / "last-transaction").exists())
+
+    def test_failed_stop_never_credits_the_old_proxy(self) -> None:
+        app = self.root / "usr/share/passwall2/app.sh"
+        app.write_text(app.read_text().replace('stop) touch', 'stop) exit 1; touch'))
+        plan = self.plan_all()
+        _, result = self.apply(str(plan["token"]))
+        self.assertEqual(result["error"], "restore_restart_failed")
+        self.assertEqual(self.config.read_bytes(), self.original)
+        self.assertEqual(self.restart_count(), 0)
+        state = self.root / "etc/xray-mitm/passwall2-routing"
+        self.assertTrue((state / "recovery").exists())
+        self.assertFalse((state / "last-transaction").exists())
+
+    def test_noop_stop_cannot_confirm_activation(self) -> None:
+        app = self.root / "usr/share/passwall2/app.sh"
+        app.write_text(app.read_text().replace(
+            'stop) touch', 'stop) grep -q xray_mitm_services "$XRAY_MITM_TEST_ROOT/etc/config/passwall2" && exit 0; touch'
+        ))
+        plan = self.plan_all()
+        _, result = self.apply(str(plan["token"]))
+        self.assertEqual(result["error"], "service_restart_failed")
+        self.assertEqual(self.config.read_bytes(), self.original)
+        self.assertEqual(self.restart_count(), 1)
         state = self.root / "etc/xray-mitm/passwall2-routing"
         self.assertFalse((state / "recovery").exists())
         self.assertFalse((state / "last-transaction").exists())

@@ -1449,13 +1449,19 @@ passwall_proxy_target() {
 	PROXY_NODE=$node
 }
 
+passwall_proxy_pid() {
+	local runtime
+	runtime="$ROOT/tmp/etc/passwall2"
+	busybox pgrep -f "^$runtime/bin/$PROXY_CORE run -c $runtime/acl/acl_default.json$"
+}
+
 passwall_runtime_ready() {
 	local runtime pid
 	runtime="$ROOT/tmp/etc/passwall2"
 	# The default ACL is the global node. A DNS process, a different ACL
 	# or the standalone MITM listener cannot prove this proxy started.
 	grep -Fxq "ACL_acl_default_node=\"$PROXY_NODE\"" "$runtime/var" || return 1
-	pid=$(busybox pgrep -f "^$runtime/bin/$PROXY_CORE run -c $runtime/acl/acl_default.json$") || return 1
+	pid=$(passwall_proxy_pid) || return 1
 	case "$pid" in ''|*[!0-9]*) return 1 ;; esac
 	busybox netstat -lntp 2>/dev/null | awk -v port="$PROXY_PORT" -v owner="$pid/$PROXY_CORE" '
 		$1 == "tcp" && $4 ~ (":" port "$") && $6 == "LISTEN" && $7 == owner { found = 1 }
@@ -1479,8 +1485,16 @@ run_passwall_restart() {
 	# in a background routing transaction, so LuCI polls its recorded result
 	# instead of holding the browser request open during that work.
 	(
-		"$PW_APP" stop &&
-		"$PW_APP" start
+		"$PW_APP" stop || exit 1
+		# Never credit a surviving instance with loading the new rules.
+		# pgrep status 1 means no match. A failed probe is inconclusive.
+		status=0
+		passwall_proxy_pid || status=$?
+		[ "$status" = 1 ] || exit 1
+		status=0
+		"$PW_APP" start || status=$?
+		log_event "passwall start returned status=$status"
+		exit 0
 	) 9>&- >/dev/null 2>&1 &
 	restart_pid=$!
 	log_event "passwall restart started pid=$restart_pid timeout=${PASSWALL_RESTART_TIMEOUT}s"
@@ -1503,17 +1517,19 @@ run_passwall_restart() {
 	done
 	# PassWall2 can return zero after skipping a failed proxy, or nonzero
 	# after a successful start. Allow a short, bounded listener startup gap.
-	status=0
-	wait "$restart_pid" || status=$?
+	wait "$restart_pid" || {
+		log_event "passwall stop or prior proxy check failed pid=$restart_pid"
+		return 1
+	}
 	while ! passwall_runtime_ready; do
 		if [ "$elapsed" -ge "$PASSWALL_RESTART_TIMEOUT" ]; then
-			log_event "passwall proxy unavailable after restart pid=$restart_pid status=$status"
+			log_event "passwall proxy unavailable after restart pid=$restart_pid"
 			return 1
 		fi
 		sleep 1
 		elapsed=$((elapsed + 1))
 	done
-	log_event "passwall proxy ready after restart pid=$restart_pid status=$status"
+	log_event "passwall proxy ready after restart pid=$restart_pid"
 	return 0
 }
 
