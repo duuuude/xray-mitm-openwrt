@@ -999,14 +999,34 @@ check_fastly_geodata() {
 	case "$assets" in /*) ;; *) return 1 ;; esac
 	[ -f "$ROOT$assets/geoip.dat" ] && [ -r "$ROOT$assets/geoip.dat" ] || return 1
 	# Validate only the lookup. No user configuration, listeners or traffic.
-	printf '%s\n' '{"outbounds":[{"protocol":"freedom","tag":"direct"}],"routing":{"rules":[{"type":"field","ip":["geoip:fastly"],"outboundTag":"direct"}]}}' |
-		XRAY_LOCATION_ASSET="$ROOT$assets" ENABLE_DEPRECATED_GEOIP=true \
+	printf '%s\n' '{"outbounds":[{"protocol":"freedom","tag":"direct"}],"routing":{"rules":[{"type":"field","ip":["geoip:fastly"],"outboundTag":"direct"},{"type":"field","domain":["geosite:fastly","geosite:reddit","geosite:cnn"],"outboundTag":"direct"}]}}' |
+		XRAY_LOCATION_ASSET="$ROOT$assets" ENABLE_DEPRECATED_GEOIP=true ENABLE_DEPRECATED_GEOSITE=true \
 		timeout -k 1 4 "$ROOT/usr/bin/xray" run -test -format=json -c /dev/stdin >/dev/null 2>&1
 }
 
+fastly_geosite_matches() {
+	local passwall_assets mitm_assets passwall_site mitm_site digest
+	passwall_assets=$(section_option '@global_rules[0]' v2ray_location_asset)
+	mitm_assets=$(uci -c "$CONFIG_DIR" -q get xray-mitm.main.asset_dir 2>/dev/null || true)
+	passwall_assets=${passwall_assets:-/usr/share/v2ray}
+	mitm_assets=${mitm_assets:-/usr/share/v2ray}
+	case "$mitm_assets" in /*) ;; *) return 1 ;; esac
+	passwall_site="$ROOT${passwall_assets%/}/geosite.dat"
+	mitm_site="$ROOT${mitm_assets%/}/geosite.dat"
+	[ -f "$passwall_site" ] && [ -r "$passwall_site" ] || return 1
+	[ -f "$mitm_site" ] && [ -r "$mitm_site" ] || return 1
+	[ "$passwall_site" = "$mitm_site" ] && return 0
+	# Compare the entire domain database without exposing paths or hashes.
+	digest=$(file_hash "$passwall_site")
+	[ -n "$digest" ] && [ "$digest" = "$(file_hash "$mitm_site")" ]
+}
+
 require_fastly_geodata() {
-	[ "$1" = 0 ] || check_fastly_geodata ||
-		die fastly_geodata_unavailable 'Fastly requires a FASTLY entry in the PassWall2 geoip.dat file. Check the geodata and Xray installation or deselect Fastly.' 69
+	[ "$1" = 0 ] && return 0
+	fastly_geosite_matches ||
+		die fastly_geodata_mismatch 'Fastly needs matching geosite.dat files in PassWall2 and Xray MITM. Check both asset directories or deselect Fastly.' 69
+	check_fastly_geodata ||
+		die fastly_geodata_unavailable 'Fastly requires a FASTLY entry in PassWall2 geoip.dat and Fastly, Reddit and CNN entries in geosite.dat. Check the geodata and Xray installation or deselect Fastly.' 69
 }
 
 plan() {

@@ -256,10 +256,13 @@ run_json_passthrough() {
 	capture_command "$@"
 	if [ "$capture_status" -ne 0 ]; then
 		# Preserve the helper's structured preview error for LuCI.
-		if [ "$1" = "$PASSWALL_HELPER" ] && [ "$2" = plan ] &&
-			[ "$(jsonfilter -s "$capture_output" -e '@.error' 2>/dev/null)" = fastly_geodata_unavailable ]; then
-			printf '%s\n' "$capture_output"
-			return "$capture_status"
+		if [ "$1" = "$PASSWALL_HELPER" ] && [ "$2" = plan ]; then
+			case "$(jsonfilter -s "$capture_output" -e '@.error' 2>/dev/null)" in
+				fastly_geodata_unavailable|fastly_geodata_mismatch)
+					printf '%s\n' "$capture_output"
+					return "$capture_status"
+					;;
+			esac
 		fi
 		[ -n "$capture_output" ] || capture_output="operation failed"
 		json_error "$capture_output"
