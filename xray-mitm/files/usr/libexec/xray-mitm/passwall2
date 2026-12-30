@@ -988,6 +988,27 @@ build_stage() {
 	stage_uci -q commit passwall2 >/dev/null || return 1
 }
 
+check_fastly_geodata() {
+	local assets binary
+	assets=$(section_option '@global_rules[0]' v2ray_location_asset)
+	assets=${assets:-/usr/share/v2ray/}
+	binary=$(section_option '@global_app[0]' xray_file)
+	# Never execute a UCI-supplied command as root. The probe must use the
+	# packaged Xray and the assets selected by PassWall2, not MITM's assets.
+	case "$binary" in ''|xray|/usr/bin/xray) ;; *) return 1 ;; esac
+	case "$assets" in /*) ;; *) return 1 ;; esac
+	[ -f "$ROOT$assets/geoip.dat" ] && [ -r "$ROOT$assets/geoip.dat" ] || return 1
+	# Validate only the lookup. No user configuration, listeners or traffic.
+	printf '%s\n' '{"outbounds":[{"protocol":"freedom","tag":"direct"}],"routing":{"rules":[{"type":"field","ip":["geoip:fastly"],"outboundTag":"direct"}]}}' |
+		XRAY_LOCATION_ASSET="$ROOT$assets" ENABLE_DEPRECATED_GEOIP=true \
+		timeout -k 1 4 "$ROOT/usr/bin/xray" run -test -format=json -c /dev/stdin >/dev/null 2>&1
+}
+
+require_fastly_geodata() {
+	[ "$1" = 0 ] || check_fastly_geodata ||
+		die fastly_geodata_unavailable 'Fastly requires a FASTLY entry in the PassWall2 geoip.dat file. Check the geodata and Xray installation or deselect Fastly.' 69
+}
+
 plan() {
 	request=${1:-}
 	[ "$#" -eq 1 ] || die invalid_arguments 'Plan requires one private request JSON path.' 64
@@ -1028,6 +1049,7 @@ plan() {
 
 	cleanup_stale_plans
 	clear_existing_plans
+	require_fastly_geodata "$fastly_mitm"
 	token=$(new_token)
 	valid_token "$token" || die token_generation_failed 'Could not create a transaction token.' 70
 	stage="$PLAN_DIR/$token.stage"
@@ -1412,15 +1434,39 @@ terminate_tree() {
 	kill -"$signal" "$pid" 2>/dev/null || true
 }
 
+passwall_proxy_target() {
+	local node
+	node=$(section_option '@global[0]' node)
+	valid_id "$node" || return 1
+	case "$(section_option "$node" type)" in
+		Xray) PROXY_CORE=xray ;;
+		sing-box) PROXY_CORE=sing-box ;;
+		*) return 1 ;;
+	esac
+	PROXY_PORT=$(section_option '@global[0]' node_socks_port)
+	case "$PROXY_PORT" in ''|*[!0-9]*|0*|??????*) return 1 ;; esac
+	[ "$PROXY_PORT" -le 65535 ] || return 1
+	PROXY_NODE=$node
+}
+
+passwall_proxy_pid() {
+	local runtime
+	runtime="$ROOT/tmp/etc/passwall2"
+	busybox pgrep -f "^$runtime/bin/$PROXY_CORE run -c $runtime/acl/acl_default.json$"
+}
+
 passwall_runtime_ready() {
-	# Some PassWall2 releases finish starting their proxy, DNS, monitor, and
-	# firewall processes but return status 1 from app.sh. Do not roll a valid
-	# transaction back solely because of that misleading final status.
-	if [ -n "$TEST_ROOT" ]; then
-		[ -f "$ROOT/tmp/passwall-runtime-ready" ]
-		return
-	fi
-	busybox pgrep -f "$ROOT/tmp/etc/passwall2/bin/" >/dev/null 2>&1 || return 1
+	local runtime pid
+	runtime="$ROOT/tmp/etc/passwall2"
+	# The default ACL is the global node. A DNS process, a different ACL
+	# or the standalone MITM listener cannot prove this proxy started.
+	grep -Fxq "ACL_acl_default_node=\"$PROXY_NODE\"" "$runtime/var" || return 1
+	pid=$(passwall_proxy_pid) || return 1
+	case "$pid" in ''|*[!0-9]*) return 1 ;; esac
+	busybox netstat -lntp 2>/dev/null | awk -v port="$PROXY_PORT" -v owner="$pid/$PROXY_CORE" '
+		$1 == "tcp" && $4 ~ (":" port "$") && $6 == "LISTEN" && $7 == owner { found = 1 }
+		END { exit !found }
+	' || return 1
 	if command -v fw4 >/dev/null 2>&1; then
 		nft list table inet passwall2 >/dev/null 2>&1 || return 1
 	fi
@@ -1429,6 +1475,7 @@ passwall_runtime_ready() {
 
 run_passwall_restart() {
 	local restart_pid elapsed status
+	passwall_proxy_target || return 1
 	# PassWall2 26.9.2's init wrapper holds fd 999 while it invokes app.sh.
 	# app.sh starts long-lived proxy processes, which can retain that descriptor
 	# and make later `init.d/passwall2 restart` calls exit without reloading.
@@ -1438,8 +1485,16 @@ run_passwall_restart() {
 	# in a background routing transaction, so LuCI polls its recorded result
 	# instead of holding the browser request open during that work.
 	(
-		"$PW_APP" stop &&
-		"$PW_APP" start
+		"$PW_APP" stop || exit 1
+		# Never credit a surviving instance with loading the new rules.
+		# pgrep status 1 means no match. A failed probe is inconclusive.
+		status=0
+		passwall_proxy_pid || status=$?
+		[ "$status" = 1 ] || exit 1
+		status=0
+		"$PW_APP" start || status=$?
+		log_event "passwall start returned status=$status"
+		exit 0
 	) 9>&- >/dev/null 2>&1 &
 	restart_pid=$!
 	log_event "passwall restart started pid=$restart_pid timeout=${PASSWALL_RESTART_TIMEOUT}s"
@@ -1460,18 +1515,22 @@ run_passwall_restart() {
 		sleep 1
 		elapsed=$((elapsed + 1))
 	done
-	if wait "$restart_pid"; then
-		log_event "passwall restart completed pid=$restart_pid status=0"
-		return 0
-	else
-		status=$?
-		if passwall_runtime_ready; then
-			log_event "passwall restart returned status=$status but runtime is ready"
-			return 0
+	# PassWall2 can return zero after skipping a failed proxy, or nonzero
+	# after a successful start. Allow a short, bounded listener startup gap.
+	wait "$restart_pid" || {
+		log_event "passwall stop or prior proxy check failed pid=$restart_pid"
+		return 1
+	}
+	while ! passwall_runtime_ready; do
+		if [ "$elapsed" -ge "$PASSWALL_RESTART_TIMEOUT" ]; then
+			log_event "passwall proxy unavailable after restart pid=$restart_pid"
+			return 1
 		fi
-		log_event "passwall restart failed pid=$restart_pid status=$status"
-		return "$status"
-	fi
+		sleep 1
+		elapsed=$((elapsed + 1))
+	done
+	log_event "passwall proxy ready after restart pid=$restart_pid"
+	return 0
 }
 
 restart_if_enabled() {
@@ -1682,6 +1741,7 @@ apply_plan_now() {
 	[ "$(file_hash "$stage")" = "$META_STAGED_HASH" ] || die plan_tampered 'The staged configuration hash does not match the plan.' 65
 	pending_changes && die pending_changes 'Save or revert existing PassWall2 or firewall UCI changes before applying.' 73
 	[ "$(file_hash "$PW_CONFIG")" = "$META_SOURCE_HASH" ] || die source_changed 'PassWall2 changed after preview; create a new plan.' 73
+	require_fastly_geodata "$META_FASTLY_MITM"
 
 	if [ "$META_NO_CHANGE" = 1 ]; then
 		rm -rf "$PLAN_DIR/$token.stage"
@@ -1700,6 +1760,10 @@ apply_plan_now() {
 		die mitm_not_running 'Start MITM Domain Fronting before applying MITM-Compatible Services.' 69
 	fi
 
+	if service_enabled; then
+		passwall_proxy_target || die proxy_unverifiable 'PassWall2 needs an active Xray or sing-box node and a valid SOCKS port for routing verification.' 69
+		[ "$PROXY_NODE" = "$META_SHUNT" ] || die inactive_shunt 'Select the active PassWall2 shunt before applying routing.' 69
+	fi
 	previous_token=''
 	if [ -f "$STATE_DIR/last-transaction" ]; then
 		previous_token=$(sed -n '1p' "$STATE_DIR/last-transaction")
@@ -1732,7 +1796,7 @@ apply_plan_now() {
 		disarm_recovery || die recovery_marker_failed 'The prior file was restored but the recovery marker could not be cleared.' 70
 		rm -f "$backup"
 		release_lock
-		die service_restart_failed 'PassWall2 restart failed; the exact prior file was restored.' 70
+		die service_restart_failed 'PassWall2 restart or proxy verification failed; the prior routing was restored.' 70
 	fi
 	if ! verify_managed_live "$META_SHUNT" "$META_VPN" "$META_GEMINI" "$META_ANDROID" "$META_YOUTUBE" "$META_ACCOUNTS_GOOGLE" "$META_GOOGLE_PLAY" "$META_GOOGLE" "$META_MEET" "$META_META_MITM" "$META_FASTLY_MITM" "$META_IRAN" "$META_SET_DEFAULT" "$META_FORCE_LOCALHOST"; then
 		if ! restore_config_checked "$backup" "$token" "$META_SOURCE_HASH"; then

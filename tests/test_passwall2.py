@@ -25,6 +25,7 @@ config global 'global'
 \toption enabled '1'
 \toption localhost_proxy '1'
 \toption node 'main_shunt'
+\toption node_socks_port '1070'
 
 config nodes 'vpn_node'
 \toption remarks 'Fixture VPN'
@@ -59,6 +60,7 @@ config global 'global'
 	option enabled '1'
 	option localhost_proxy '0'
 	option node 'v0iEAVtN'
+	option node_socks_port '1070'
 
 config nodes '2xExBSCp'
 	option remarks '🇩🇪  𝔻𝔼『🎖』'
@@ -151,8 +153,8 @@ class PassWall2Fixture(unittest.TestCase):
             "#!/bin/sh\n"
             "[ ! -e /dev/fd/9 ] || exit 70\n"
             "case \"${1:-}\" in\n"
-            "  stop) exit 0 ;;\n"
-            "  start) printf 'restart\\n' >>\"$XRAY_MITM_TEST_ROOT/tmp/restarts\" ;;\n"
+            "  stop) touch \"$XRAY_MITM_TEST_ROOT/tmp/stopped\" ;;\n"
+            "  start) rm -f \"$XRAY_MITM_TEST_ROOT/tmp/stopped\"; printf 'restart\\n' >>\"$XRAY_MITM_TEST_ROOT/tmp/restarts\" ;;\n"
             "  *) exit 64 ;;\n"
             "esac\n",
             encoding="utf-8",
@@ -187,6 +189,35 @@ class PassWall2Fixture(unittest.TestCase):
         self.env = os.environ.copy()
         self.env["XRAY_MITM_TEST_ROOT"] = str(self.root)
         self.env["PATH"] = f"{fake_bin}:{self.env['PATH']}"
+        self.env["XRAY_MITM_PASSWALL_RESTART_TIMEOUT"] = "2"
+        runtime = self.root / "tmp/etc/passwall2"
+        runtime.mkdir(parents=True)
+        (runtime / "var").write_text('ACL_acl_default_node="main_shunt"\n')
+        (fake_bin / "busybox").write_text(
+            '#!/bin/sh\n'
+            'case "$1" in\n'
+            '  pgrep) test ! -e "$XRAY_MITM_TEST_ROOT/tmp/stopped" || exit 1; printf "123\\n" ;;\n'
+            '  netstat) printf "tcp 0 0 127.0.0.1:1070 0.0.0.0:* LISTEN 123/xray\\n" ;;\n'
+            '  *) exit 1 ;;\n'
+            'esac\n'
+        )
+        (fake_bin / "busybox").chmod(0o755)
+        (fake_bin / "timeout").write_text('#!/bin/sh\nshift 3\nexec "$@"\n')
+        (fake_bin / "timeout").chmod(0o755)
+        self.assets = self.root / "usr/share/v2ray"
+        self.assets.mkdir(parents=True)
+        (self.assets / "geoip.dat").touch()
+        xray = self.root / "usr/bin/xray"
+        xray.parent.mkdir(parents=True)
+        xray.write_text(
+            '#!/bin/sh\n'
+            'test "$*" = "run -test -format=json -c /dev/stdin" || exit 1\n'
+            'test "$ENABLE_DEPRECATED_GEOIP" = true || exit 1\n'
+            'grep -q "geoip:fastly" || exit 1\n'
+            'test -f "$XRAY_LOCATION_ASSET/geoip.dat" || exit 1\n'
+            'test ! -e "$XRAY_LOCATION_ASSET/reject" || exit 23\n'
+        )
+        xray.chmod(0o755)
         self.request_counter = 0
 
     def tearDown(self) -> None:
@@ -727,8 +758,8 @@ class PassWall2Fixture(unittest.TestCase):
         app.write_text(
             "#!/bin/sh\n"
             "case \"${1:-}\" in\n"
-            "  stop) exit 0 ;;\n"
-            "  start) touch \"$XRAY_MITM_TEST_ROOT/tmp/restart-started\"; "
+            "  stop) touch \"$XRAY_MITM_TEST_ROOT/tmp/stopped\" ;;\n"
+            "  start) rm -f \"$XRAY_MITM_TEST_ROOT/tmp/stopped\"; touch \"$XRAY_MITM_TEST_ROOT/tmp/restart-started\"; "
             "while [ ! -e \"$XRAY_MITM_TEST_ROOT/tmp/restart-release\" ]; do sleep 0.05; done; "
             "printf 'restart\\n' >>\"$XRAY_MITM_TEST_ROOT/tmp/restarts\" ;;\n"
             "  *) exit 64 ;;\n"
@@ -793,7 +824,12 @@ class PassWall2Fixture(unittest.TestCase):
         self.assertTrue(applied["ok"])
         self.assertEqual(self.restart_count(), 1)
         activation_dir = self.root / "etc/xray-mitm/passwall2-routing/activations"
-        self.assertFalse((activation_dir / f"{token}.pending").exists())
+        # The worker publishes the result before removing its pending marker.
+        pending_file = activation_dir / f"{token}.pending"
+        deadline = time.monotonic() + 2
+        while pending_file.exists() and time.monotonic() < deadline:
+            time.sleep(0.05)
+        self.assertFalse(pending_file.exists())
         result_file = activation_dir / f"{token}.result"
         self.assertTrue(result_file.exists())
         self.assertEqual(result_file.stat().st_mode & 0o777, 0o600)
@@ -869,8 +905,9 @@ class PassWall2Fixture(unittest.TestCase):
             "#!/bin/sh\n"
             "[ ! -e /dev/fd/9 ] || exit 70\n"
             "case \"${1:-}\" in\n"
-            "  stop) exit 0 ;;\n"
+            "  stop) touch \"$XRAY_MITM_TEST_ROOT/tmp/stopped\" ;;\n"
             "  start)\n"
+            "    rm -f \"$XRAY_MITM_TEST_ROOT/tmp/stopped\"\n"
             "    printf 'attempt\\n' >>\"$XRAY_MITM_TEST_ROOT/tmp/restart-attempts\"\n"
             "    if grep -q xray_mitm_vpn_overrides \"$XRAY_MITM_TEST_ROOT/etc/config/passwall2\"; then\n"
             "      sleep 10\n"
@@ -905,9 +942,9 @@ class PassWall2Fixture(unittest.TestCase):
             "#!/bin/sh\n"
             "[ ! -e /dev/fd/9 ] || exit 70\n"
             "case \"${1:-}\" in\n"
-            "  stop) exit 0 ;;\n"
+            "  stop) touch \"$XRAY_MITM_TEST_ROOT/tmp/stopped\" ;;\n"
             "  start)\n"
-            "    touch \"$XRAY_MITM_TEST_ROOT/tmp/passwall-runtime-ready\"\n"
+            "    rm -f \"$XRAY_MITM_TEST_ROOT/tmp/stopped\"\n"
             "    printf 'restart\\n' >>\"$XRAY_MITM_TEST_ROOT/tmp/restarts\"\n"
             "    exit 1\n"
             "    ;;\n"
@@ -930,8 +967,9 @@ class PassWall2Fixture(unittest.TestCase):
             "#!/bin/sh\n"
             "[ ! -e /dev/fd/9 ] || exit 70\n"
             "case \"${1:-}\" in\n"
-            "  stop) exit 0 ;;\n"
+            "  stop) touch \"$XRAY_MITM_TEST_ROOT/tmp/stopped\" ;;\n"
             "  start)\n"
+            "    rm -f \"$XRAY_MITM_TEST_ROOT/tmp/stopped\"\n"
             "    printf 'attempt\\n' >>\"$XRAY_MITM_TEST_ROOT/tmp/restart-attempts\"\n"
             "    sleep 10\n"
             "    ;;\n"
@@ -955,6 +993,95 @@ class PassWall2Fixture(unittest.TestCase):
         state = self.root / "etc/xray-mitm/passwall2-routing"
         self.assertTrue((state / "recovery").exists())
         self.assertTrue((state / "backups" / f"{plan['token']}.passwall2").exists())
+
+    def test_fastly_requires_passwall_geodata_at_preview_and_apply(self) -> None:
+        self.config.write_text(BASE_CONFIG + "\nconfig global_rules 'rules'\n option v2ray_location_asset '/custom'\n")
+        original = self.config.read_bytes()
+        custom = self.root / "custom"
+        custom.mkdir()
+        request = self.request_file({"fastly_mitm": True})
+        for missing in (True, False):
+            if not missing:
+                (custom / "geoip.dat").touch()
+                (custom / "reject").touch()
+            _, blocked = self.helper("plan", str(request), expected_status=69)
+            self.assertEqual(blocked["error"], "fastly_geodata_unavailable")
+            self.assertNotIn("token", blocked)
+            self.assertEqual(self.config.read_bytes(), original)
+        (custom / "reject").unlink()
+        _, plan = self.helper("plan", str(request))
+        (custom / "reject").touch()
+        _, failed = self.apply(str(plan["token"]))
+        self.assertEqual(failed["error"], "fastly_geodata_unavailable")
+        self.assertEqual(self.config.read_bytes(), original)
+        self.assertEqual(self.restart_count(), 0)
+        self.plan_all()
+
+    def test_success_without_selected_proxy_restores_previous_routing(self) -> None:
+        busybox = self.root / "fake-bin/busybox"
+        busybox.write_text(
+            '#!/bin/sh\n'
+            'case "$1" in\n'
+            '  pgrep) test ! -e "$XRAY_MITM_TEST_ROOT/tmp/stopped" || exit 1; printf "123\\n" ;;\n'
+            '  netstat)\n'
+            '    owner=123/xray\n'
+            '    if grep -q xray_mitm_services "$XRAY_MITM_TEST_ROOT/etc/config/passwall2"; then owner=456/xray; fi\n'
+            '    printf "tcp 0 0 127.0.0.1:1070 0.0.0.0:* LISTEN %s\\n" "$owner" ;;\n'
+            '  *) exit 1 ;;\n'
+            'esac\n'
+        )
+        plan = self.plan_all()
+        _, result = self.apply(str(plan["token"]))
+        self.assertEqual(result["error"], "service_restart_failed")
+        self.assertEqual(self.config.read_bytes(), self.original)
+        self.assertEqual(self.restart_count(), 2)
+        state = self.root / "etc/xray-mitm/passwall2-routing"
+        self.assertFalse((state / "recovery").exists())
+        self.assertFalse((state / "last-transaction").exists())
+
+    def test_failed_stop_never_credits_the_old_proxy(self) -> None:
+        app = self.root / "usr/share/passwall2/app.sh"
+        app.write_text(app.read_text().replace('stop) touch', 'stop) exit 1; touch'))
+        plan = self.plan_all()
+        _, result = self.apply(str(plan["token"]))
+        self.assertEqual(result["error"], "restore_restart_failed")
+        self.assertEqual(self.config.read_bytes(), self.original)
+        self.assertEqual(self.restart_count(), 0)
+        state = self.root / "etc/xray-mitm/passwall2-routing"
+        self.assertTrue((state / "recovery").exists())
+        self.assertFalse((state / "last-transaction").exists())
+
+    def test_noop_stop_cannot_confirm_activation(self) -> None:
+        app = self.root / "usr/share/passwall2/app.sh"
+        app.write_text(app.read_text().replace(
+            'stop) touch', 'stop) grep -q xray_mitm_services "$XRAY_MITM_TEST_ROOT/etc/config/passwall2" && exit 0; touch'
+        ))
+        plan = self.plan_all()
+        _, result = self.apply(str(plan["token"]))
+        self.assertEqual(result["error"], "service_restart_failed")
+        self.assertEqual(self.config.read_bytes(), self.original)
+        self.assertEqual(self.restart_count(), 1)
+        state = self.root / "etc/xray-mitm/passwall2-routing"
+        self.assertFalse((state / "recovery").exists())
+        self.assertFalse((state / "last-transaction").exists())
+
+    def test_unverifiable_proxy_is_blocked_before_mutation(self) -> None:
+        self.uci("set", "passwall2.@global[0].node_socks_port=65536")
+        original = self.config.read_bytes()
+        plan = self.plan_all()
+        _, result = self.apply(str(plan["token"]))
+        self.assertEqual(result["error"], "proxy_unverifiable")
+        self.assertEqual(self.config.read_bytes(), original)
+        self.assertEqual(self.restart_count(), 0)
+
+    def test_disabled_passwall_needs_no_proxy_restart(self) -> None:
+        self.uci("set", "passwall2.@global[0].enabled=0")
+        (self.root / "tmp/etc/passwall2/var").unlink()
+        plan = self.plan_all()
+        _, result = self.apply(str(plan["token"]))
+        self.assertTrue(result["ok"])
+        self.assertEqual(result["service_action"], "none_service_disabled")
+        self.assertEqual(self.restart_count(), 0)
 
     def test_meta_and_fastly_bundles_require_mitm_and_use_one_rule(self) -> None:
         _, plan = self.helper("plan", str(self.request_file({
@@ -1102,6 +1229,9 @@ config nodes 'xray_mitm_socks'
         self.assertEqual(self.config.read_bytes(), self.original)
 
     def test_reuses_compatible_existing_rules_and_local_mitm_node(self) -> None:
+        (self.root / "tmp/etc/passwall2/var").write_text('ACL_acl_default_node="v0iEAVtN"\n')
+        busybox = self.root / "fake-bin/busybox"
+        busybox.write_text(busybox.read_text().replace("123/xray", "123/sing-box"))
         self.config.write_text(LEGACY_CONFIG, encoding="utf-8")
         self.original = self.config.read_bytes()
 

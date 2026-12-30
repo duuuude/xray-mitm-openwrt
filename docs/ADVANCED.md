@@ -57,7 +57,7 @@ The available service groups currently map as follows:
 | Google Drive and YouTube video | `drive.google.com`, `drive.usercontent.google.com`, `www.googleapis.com`, `content.googleapis.com`, `googlevideo.com` |
 | Google Meet web and signaling | `meet.google.com`, `meetings.googleapis.com`, `hangouts.googleapis.com`, `meetings.clients6.google.com`, `stream.meet.google.com` |
 | Meta websites | `geosite:meta` |
-| Fastly-backed websites | `geosite:fastly`, `geosite:reddit`, `geosite:cnn`, `buzzfeed.com` |
+| Fastly-backed websites | `geosite:fastly`, `geosite:reddit`, `geosite:cnn`, `buzzfeed.com`, `geoip:fastly` |
 | Iranian websites and IP addresses | `geosite:ir`, `geoip:ir` |
 
 The Google MITM bundle uses only the explicit Drive, Google API, and `googlevideo.com` domains above. Google Play, Android services, account sign-in, and YouTube controls remain separate VPN overrides so they do not enter the MITM path.
@@ -73,6 +73,17 @@ The routing assistant requires a compatible PassWall2 installation, a selected s
 The assistant creates a private temporary preview first. Applying is limited to that exact preview, and a rollback copy is kept. If an interrupted transaction is reported, use **Recover previous PassWall2 file** before creating another preview.
 
 Pending PassWall2 changes must be saved or reverted before a new preview can be created.
+
+Fastly requires a `FASTLY` entry in PassWall2's `geoip.dat`. Preview and
+apply test this lookup with the packaged Xray and PassWall2's asset directory.
+If the check fails, leave Fastly unchecked or provide compatible geodata.
+The assistant never replaces the geodata or rewrites saved rules.
+
+For enabled PassWall2, select the active shunt. Restart verification checks
+the default proxy process, its configured SOCKS listener and the PassWall2
+firewall table on fw4. A failed check triggers restoration. If the restored
+proxy cannot be verified, recovery stays pending. Disabled PassWall2 is
+left stopped. These checks cover local startup only.
 
 Background routing activation status is kept under
 `/etc/xray-mitm/passwall2-routing/activations/`. The latest three completed
