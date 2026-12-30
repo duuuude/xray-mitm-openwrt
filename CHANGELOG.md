@@ -7,6 +7,11 @@ versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Fixed
+
+- Block the PassWall2 Fastly preview when Xray cannot validate the required `FASTLY` geodata entry. Recheck it before applying the preview.
+- Verify the active PassWall2 proxy and its listener after restart. Restore the previous routing if the proxy fails to start even when PassWall2 reports success.
+
 ## [0.4.11] - 2026-12-28
 
 ### Fixed

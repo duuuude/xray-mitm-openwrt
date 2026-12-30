@@ -120,6 +120,7 @@ CORE_DEPENDENCIES = {
     "+uci",
     "+jsonfilter",
     "+coreutils-stat",
+    "+coreutils-timeout",
     "+v2ray-geoip",
     "+v2ray-geosite",
 }

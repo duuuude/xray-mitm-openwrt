@@ -272,6 +272,20 @@ class ControlFixture(unittest.TestCase):
             ],
         )
 
+    def test_fastly_preview_error_is_structured(self) -> None:
+        helper = self.root / "usr/libexec/xray-mitm/passwall2"
+        helper.write_text(
+            '#!/bin/sh\n'
+            'echo \'{"ok":false,"error":"fastly_geodata_unavailable","message":"Fastly needs geodata."}\'\n'
+            'exit 69\n'
+        )
+        request = self.root / "tmp/request.json"
+        request.write_text("{}")
+        result = json.loads(self.ctl("passwall2", "plan", str(request), status=69).stdout)
+        self.assertFalse(result["ok"])
+        self.assertEqual(result["error"], "fastly_geodata_unavailable")
+        self.assertEqual(result["message"], "Fastly needs geodata.")
+
     def test_setup_status_uses_complete_routing_recommendation(self) -> None:
         self.ctl("setup-recommended")
         helper = self.root / "usr/libexec/xray-mitm/passwall2"
