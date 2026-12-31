@@ -205,6 +205,7 @@ jobs:
             --run-id "$GITHUB_RUN_ID" \
             --sdk-action "$SDK_ACTION" \
             --sdk-image "$SDK_IMAGE" --sdk-upstream "$SDK_UPSTREAM" \
+            --sdk-source "$SDK_SOURCE" \
             --checksum-command "sha256sum -c PACKAGE_SHA256SUMS && sha256sum -c SHA256SUMS"
 
       - name: Upload APK artifact

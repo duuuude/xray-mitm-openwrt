@@ -1,14 +1,16 @@
 #!/bin/sh
 set -eu
 
-# The composite action does not forward UPSTREAM_URL. Use its verified
-# entrypoint directly so the SDK can bypass an unavailable default mirror.
+# Use the verified entrypoint directly. Targets that need a download
+# use the official upstream instead of the image's default mirror.
 action=openwrt/gh-action-sdk@7fc2640243284ecc44f4a9c3f749a61746ee02cb
 upstream=https://downloads.openwrt.org
 target="$SDK_ARCH-$OPENWRT_RELEASE"
+sdk_source=download
 case "$target" in
     aarch64_generic-25.12.5)
         image=ghcr.io/openwrt/sdk@sha256:2f787eb8673ca6bd5b408154486590ad60770f3ac4e8a85de929cf3f76dbe24d
+        sdk_source=image
         ;;
     aarch64_cortex-a53-24.10.8)
         image=ghcr.io/openwrt/sdk@sha256:193c2f64565573cfe8b4a746759cf8bb0efa95c1d7ee4318832323e608d4ef4f
@@ -34,6 +36,28 @@ printf '%s  %s\n' e78cc3ca3ffe9a15d47096e2e9a2aa07399a22a77acdca31f4e5aef2fa0e6a
     "$tmp/entrypoint.sh" | sha256sum -c -
 chmod 644 "$tmp/entrypoint.sh"
 
+# This exact image already contains the verified 25.12.5 SDK. Running
+# setup.sh again downloads 259 MB and overwrites the installed toolchain.
+# Keep the pinned action's feed, formatting, build and indexing steps.
+if [ "$sdk_source" = image ]; then
+    setup='[ ! -f setup.sh ] || bash setup.sh'
+    test "$(grep -Fxc "$setup" "$tmp/entrypoint.sh")" = 1
+    sed '/^group "bash setup.sh"$/c\
+group "Check bundled OpenWrt SDK"
+/^\[ ! -f setup\.sh \] || bash setup\.sh$/c\
+test -f Makefile\
+test -x scripts/feeds\
+test -x staging_dir/host/bin/apk\
+test -x staging_dir/toolchain-aarch64_generic_gcc-14.3.0_musl/bin/aarch64-openwrt-linux-gcc\
+grep -Fq ",25.12.5)" include/version.mk\
+echo "Using the SDK bundled in the pinned image"
+' "$tmp/entrypoint.sh" >"$tmp/bundled.sh"
+    grep -Fqx 'echo "Using the SDK bundled in the pinned image"' "$tmp/bundled.sh"
+    if grep -Fqx "$setup" "$tmp/bundled.sh"; then exit 1; fi
+    mv "$tmp/bundled.sh" "$tmp/entrypoint.sh"
+    chmod 644 "$tmp/entrypoint.sh"
+fi
+
 # The SDK formats files in place and checks the Git diff as its build user.
 # Give it a private checkout with history for LuCI version generation.
 commit=$(git -C "$GITHUB_WORKSPACE" rev-parse HEAD)
@@ -50,5 +74,5 @@ docker run --rm --platform linux/amd64 --entrypoint /bin/bash \
 
 test ! -e "$GITHUB_WORKSPACE/bin"
 cp -R "$tmp/output/bin" "$GITHUB_WORKSPACE/bin"
-printf 'SDK_ACTION=%s\nSDK_IMAGE=%s\nSDK_UPSTREAM=%s\n' \
-    "$action" "$image" "$upstream" >> "$GITHUB_ENV"
+printf 'SDK_ACTION=%s\nSDK_IMAGE=%s\nSDK_UPSTREAM=%s\nSDK_SOURCE=%s\n' \
+    "$action" "$image" "$upstream" "$sdk_source" >> "$GITHUB_ENV"
