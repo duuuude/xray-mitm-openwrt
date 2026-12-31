@@ -507,6 +507,7 @@ def check_workflow(root: Path, errors: list[str]) -> None:
             "actions/download-artifact@",
             "sh ci/build-openwrt-sdk.sh",
             '--sdk-image "$SDK_IMAGE" --sdk-upstream "$SDK_UPSTREAM"',
+            '--sdk-source "$SDK_SOURCE"',
             "scripts/pr-evidence.py attach-build",
             "pr-evidence-",
             "retention-days: 30",

@@ -207,13 +207,18 @@ class PassWall2Fixture(unittest.TestCase):
         self.assets = self.root / "usr/share/v2ray"
         self.assets.mkdir(parents=True)
         (self.assets / "geoip.dat").touch()
+        (self.assets / "geosite.dat").write_bytes(b"fixture")
         xray = self.root / "usr/bin/xray"
         xray.parent.mkdir(parents=True)
         xray.write_text(
             '#!/bin/sh\n'
             'test "$*" = "run -test -format=json -c /dev/stdin" || exit 1\n'
             'test "$ENABLE_DEPRECATED_GEOIP" = true || exit 1\n'
-            'grep -q "geoip:fastly" || exit 1\n'
+            'test "$ENABLE_DEPRECATED_GEOSITE" = true || exit 1\n'
+            'probe=$(cat)\n'
+            'for entry in geoip:fastly geosite:fastly geosite:reddit geosite:cnn; do\n'
+            '  echo "$probe" | grep -q "$entry" || exit 1\n'
+            'done\n'
             'test -f "$XRAY_LOCATION_ASSET/geoip.dat" || exit 1\n'
             'test ! -e "$XRAY_LOCATION_ASSET/reject" || exit 23\n'
         )
@@ -999,6 +1004,7 @@ class PassWall2Fixture(unittest.TestCase):
         original = self.config.read_bytes()
         custom = self.root / "custom"
         custom.mkdir()
+        shutil.copyfile(self.assets / "geosite.dat", custom / "geosite.dat")
         request = self.request_file({"fastly_mitm": True})
         for missing in (True, False):
             if not missing:
@@ -1014,6 +1020,30 @@ class PassWall2Fixture(unittest.TestCase):
         _, failed = self.apply(str(plan["token"]))
         self.assertEqual(failed["error"], "fastly_geodata_unavailable")
         self.assertEqual(self.config.read_bytes(), original)
+        self.assertEqual(self.restart_count(), 0)
+        self.plan_all()
+
+    def test_fastly_checks_mitm_domain_data_at_preview_and_apply(self) -> None:
+        mitm = self.root / "mitm"
+        mitm.mkdir()
+        (self.root / "etc/config/xray-mitm").write_text(
+            "config service 'main'\n option asset_dir '/mitm/'\n"
+        )
+        site = mitm / "geosite.dat"
+        request = self.request_file({"fastly_mitm": True})
+        for contents in (None, b"different"):
+            if contents is not None:
+                site.write_bytes(contents)
+            _, blocked = self.helper("plan", str(request), expected_status=69)
+            self.assertEqual(blocked["error"], "fastly_geodata_mismatch")
+            self.assertNotIn("token", blocked)
+            self.assertNotIn("/mitm/", blocked["message"])
+        shutil.copyfile(self.assets / "geosite.dat", site)
+        _, plan = self.helper("plan", str(request))
+        site.write_bytes(b"changed")
+        _, failed = self.apply(str(plan["token"]))
+        self.assertEqual(failed["error"], "fastly_geodata_mismatch")
+        self.assertEqual(self.config.read_bytes(), self.original)
         self.assertEqual(self.restart_count(), 0)
         self.plan_all()
 

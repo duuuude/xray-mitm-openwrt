@@ -508,12 +508,21 @@ def attach_build(args: argparse.Namespace) -> None:
         "PACKAGES": "xray-mitm luci-app-xray-mitm",
         "V": "s",
     }
-    if args.sdk_image or args.sdk_upstream:
+    if args.sdk_image or args.sdk_upstream or args.sdk_source == "image":
         if not re.fullmatch(r"ghcr\.io/openwrt/sdk@sha256:[0-9a-f]{64}", args.sdk_image):
             raise EvidenceError("The SDK image must be pinned to an official digest.")
         if args.sdk_upstream != "https://downloads.openwrt.org":
             raise EvidenceError("The SDK download host must be the official HTTPS endpoint.")
-        sdk_inputs.update(SDK_IMAGE=args.sdk_image, UPSTREAM_URL=args.sdk_upstream)
+        sdk_inputs["SDK_IMAGE"] = args.sdk_image
+        if args.sdk_source == "image":
+            if (args.format, architecture, release) not in {
+                ("apk", "aarch64_generic", "25.12.5"),
+                ("ipk", "aarch64_cortex-a53", "24.10.8"),
+            }:
+                raise EvidenceError("The bundled SDK is only available for the pinned targets.")
+            sdk_inputs["SDK_SOURCE"] = "image"
+        else:
+            sdk_inputs["UPSTREAM_URL"] = args.sdk_upstream
 
     document["builds"].append(
         {
@@ -600,6 +609,7 @@ def parser() -> argparse.ArgumentParser:
     build_parser.add_argument("--sdk-action", required=True)
     build_parser.add_argument("--sdk-image", default="")
     build_parser.add_argument("--sdk-upstream", default="")
+    build_parser.add_argument("--sdk-source", choices=("image", "download"), default="download")
     build_parser.add_argument("--checksum-command", required=True)
     build_parser.set_defaults(function=attach_build)
     return root

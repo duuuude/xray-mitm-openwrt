@@ -74,9 +74,13 @@ The assistant creates a private temporary preview first. Applying is limited to 
 
 Pending PassWall2 changes must be saved or reverted before a new preview can be created.
 
-Fastly requires a `FASTLY` entry in PassWall2's `geoip.dat`. Preview and
-apply test this lookup with the packaged Xray and PassWall2's asset directory.
-If the check fails, leave Fastly unchecked or provide compatible geodata.
+Fastly requires a `FASTLY` entry in PassWall2's `geoip.dat` and Fastly,
+Reddit and CNN entries in `geosite.dat`. Preview and apply test these
+lookups with the packaged Xray and PassWall2's asset directory.
+They also compare the complete `geosite.dat` files selected by PassWall2
+and Xray MITM. Separate directories work with identical files. Differences
+in unrelated entries can also block Fastly. If the check fails, leave
+Fastly unchecked or provide matching, compatible geodata.
 The assistant never replaces the geodata or rewrites saved rules.
 
 For enabled PassWall2, select the active shunt. Restart verification checks

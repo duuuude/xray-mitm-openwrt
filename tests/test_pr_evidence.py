@@ -377,6 +377,24 @@ class PrEvidenceTests(unittest.TestCase):
         self.assertEqual(check["kind"], "command")
         self.assertEqual(check["inputs"], inputs)
 
+    def test_bundled_sdk_evidence_does_not_claim_a_download(self) -> None:
+        self.assertEqual(self.create(result="BLOCKED", openwrt="required").returncode, 0)
+        image = "ghcr.io/openwrt/sdk@sha256:" + "a" * 64
+        for kind, release, arch in (("apk", "25.12.5", "aarch64_generic"),
+                                    ("ipk", "24.10.8", "aarch64_cortex-a53")):
+            with self.subTest(kind=kind):
+                artifact = self.package_fixture(kind)
+                args = (artifact, kind, release, arch)
+                self.assertNotEqual(self.attach_build(*args, "--sdk-source", "image").returncode, 0)
+                result = self.attach_build(*args, "--sdk-image", image, "--sdk-upstream",
+                                           "https://downloads.openwrt.org", "--sdk-source", "image")
+                self.assertEqual(result.returncode, 0, result.stderr)
+                builds = json.loads(self.evidence.read_text())["builds"]
+                inputs = next(b["sdk_inputs"] for b in builds if b["format"] == kind)
+                self.assertEqual(inputs["SDK_IMAGE"], image)
+                self.assertEqual(inputs["SDK_SOURCE"], "image")
+                self.assertNotIn("UPSTREAM_URL", inputs)
+
     def test_attach_build_rejects_tampered_ipk_and_candidate_mismatch(self) -> None:
         self.assertEqual(self.create(result="BLOCKED", openwrt="required").returncode, 0)
         artifact = self.package_fixture("ipk")
