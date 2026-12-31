@@ -7,7 +7,7 @@
 'require xray-mitm.ui as uiHelpers';
 
 /* Keep this fallback synchronized with xray-mitm/Makefile PKG_VERSION. */
-var PROJECT_VERSION = '0.4.11';
+var PROJECT_VERSION = '0.4.12';
 
 function servicePresentation(status) {
 	var kind = state.serviceState(status);
