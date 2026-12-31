@@ -507,15 +507,13 @@ def check_workflow(root: Path, errors: list[str]) -> None:
             "actions/download-artifact@",
             "sh ci/build-openwrt-sdk.sh",
             '--sdk-image "$SDK_IMAGE" --sdk-upstream "$SDK_UPSTREAM"',
+            '--sdk-source "$SDK_SOURCE"',
             "scripts/pr-evidence.py attach-build",
             "pr-evidence-",
             "retention-days: 30",
         ):
             if required not in text:
                 errors.append(f"{relative} is missing candidate evidence handoff {required}")
-
-    if '--sdk-source "$SDK_SOURCE"' not in (root / ".github/workflows/build.yml").read_text(encoding="utf-8"):
-        errors.append("APK build evidence must identify the SDK source")
 
     relative = ".github/workflows/build-24-10.yml"
     text = (root / relative).read_text(encoding="utf-8", errors="replace")

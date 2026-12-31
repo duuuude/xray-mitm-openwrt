@@ -11,9 +11,14 @@ case "$target" in
     aarch64_generic-25.12.5)
         image=ghcr.io/openwrt/sdk@sha256:2f787eb8673ca6bd5b408154486590ad60770f3ac4e8a85de929cf3f76dbe24d
         sdk_source=image
+        package_tool=staging_dir/host/bin/apk
+        toolchain=toolchain-aarch64_generic_gcc-14.3.0_musl
         ;;
     aarch64_cortex-a53-24.10.8)
         image=ghcr.io/openwrt/sdk@sha256:193c2f64565573cfe8b4a746759cf8bb0efa95c1d7ee4318832323e608d4ef4f
+        sdk_source=image
+        package_tool=scripts/ipkg-build
+        toolchain=toolchain-aarch64_cortex-a53_gcc-13.3.0_musl
         ;;
     *)
         # Resolve optional manual targets once and run the resulting digest.
@@ -36,8 +41,8 @@ printf '%s  %s\n' e78cc3ca3ffe9a15d47096e2e9a2aa07399a22a77acdca31f4e5aef2fa0e6a
     "$tmp/entrypoint.sh" | sha256sum -c -
 chmod 644 "$tmp/entrypoint.sh"
 
-# This exact image already contains the verified 25.12.5 SDK. Running
-# setup.sh again downloads 259 MB and overwrites the installed toolchain.
+# Both pinned images already contain their SDK. Running setup.sh again
+# downloads the archive and overwrites the installed toolchain.
 # Keep the pinned action's feed, formatting, build and indexing steps.
 if [ "$sdk_source" = image ]; then
     setup='[ ! -f setup.sh ] || bash setup.sh'
@@ -47,9 +52,9 @@ group "Check bundled OpenWrt SDK"
 /^\[ ! -f setup\.sh \] || bash setup\.sh$/c\
 test -f Makefile\
 test -x scripts/feeds\
-test -x staging_dir/host/bin/apk\
-test -x staging_dir/toolchain-aarch64_generic_gcc-14.3.0_musl/bin/aarch64-openwrt-linux-gcc\
-grep -Fq ",25.12.5)" include/version.mk\
+test -x '"$package_tool"'\
+test -x staging_dir/'"$toolchain"'/bin/aarch64-openwrt-linux-gcc\
+grep -Fq ",'"$OPENWRT_RELEASE"')" include/version.mk\
 echo "Using the SDK bundled in the pinned image"
 ' "$tmp/entrypoint.sh" >"$tmp/bundled.sh"
     grep -Fqx 'echo "Using the SDK bundled in the pinned image"' "$tmp/bundled.sh"

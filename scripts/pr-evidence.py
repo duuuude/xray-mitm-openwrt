@@ -515,8 +515,11 @@ def attach_build(args: argparse.Namespace) -> None:
             raise EvidenceError("The SDK download host must be the official HTTPS endpoint.")
         sdk_inputs["SDK_IMAGE"] = args.sdk_image
         if args.sdk_source == "image":
-            if (args.format, architecture, release) != ("apk", "aarch64_generic", "25.12.5"):
-                raise EvidenceError("The bundled SDK is only available for the pinned APK target.")
+            if (args.format, architecture, release) not in {
+                ("apk", "aarch64_generic", "25.12.5"),
+                ("ipk", "aarch64_cortex-a53", "24.10.8"),
+            }:
+                raise EvidenceError("The bundled SDK is only available for the pinned targets.")
             sdk_inputs["SDK_SOURCE"] = "image"
         else:
             sdk_inputs["UPSTREAM_URL"] = args.sdk_upstream
