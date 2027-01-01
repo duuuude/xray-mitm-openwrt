@@ -11,8 +11,8 @@ The authoritative source is:
 
 - Repository: `https://github.com/duuuude/xray-mitm-openwrt.git`
 - Public branch: `main`
-- Review/audit baseline: `e8a4125cc037ab5b93e32ef7d38f53a59468ed50`, observed
-  on main after PR #139 on 2026-12-31.
+- Review/audit baseline: `acc3b8eb97ee56707337e0c6560b0060e0a6a42c`, observed
+  on main after PR #140.
 - Published package baseline: [v0.4.11](https://github.com/duuuude/xray-mitm-openwrt/releases/tag/v0.4.11),
   `0.4.11-r1`, for OpenWrt 25.12/APK.
 - Canonical clone root: `<repo-root>`
@@ -928,9 +928,18 @@ matrix or clearly label manual inputs as unsupported experiments.
 3. **Completed the SDK timeout fix.** PR #139 also removed redundant
    SDK downloads for the two pinned targets. The [APK build](https://github.com/duuuude/xray-mitm-openwrt/actions/runs/52984498277)
    and [IPK build](https://github.com/duuuude/xray-mitm-openwrt/actions/runs/52984498265)
-   passed on the audit baseline. Both package sets and build records were
+   passed on the PR #139 merge. Both package sets and build records were
    verified for that commit, which still carried version 0.4.11.
-4. **Open upgrade coverage.** Test v0.4.10 to v0.4.11 in
+4. **Validated the v0.4.12 candidate.** [PR #140](https://github.com/duuuude/xray-mitm-openwrt/pull/140)
+   set the core version and LuCI fallback and updated the changelog.
+   The isolated OpenWrt 25.12.5 installer upgrade from v0.4.11 preserved
+   configuration, certificates and the pending `.apk-new`. A direct APK
+   upgrade replaced the pending file. Fastly preview rejected mismatched
+   geodata and rollback restored routing with matching test data.
+   OpenWrt 24.10.8 passed clean and repeat IPK installation.
+   Temporary AX4200 staging passed browser checks and restoration.
+   The owner approved the UI. The installed pair remained on v0.4.10.
+5. **Open upgrade coverage.** Test v0.4.10 to v0.4.11 in
    isolated OpenWrt with an edited configuration, existing `.apk-new` and
    fixture certificates. Verify both installed versions, file bytes and
    permissions, startup and a repeat install. Compare a partial upgrade
@@ -1247,13 +1256,9 @@ A documentation milestone does not itself initiate this release sequence.
 
 ## Recommended next state change
 
-Validate the v0.4.12 candidate packages in isolated OpenWrt, including
-an upgrade from v0.4.11 and the Fastly preview and rollback paths.
-After the release metadata merge, reconcile the roadmap against that
-commit in a roadmap-only change. Run preflight and verify both main
-builds on the final commit. Keep v0.4.11 as the public baseline until
-a later release is verified. Record required device and browser evidence
-and owner approval separately before signing.
+Run the v0.4.12 preflight and verify both main package builds on the final
+commit. Keep v0.4.11 as the public baseline until a later release is
+verified. Signing and publication require separate owner authorization.
 
 Refresh the roadmap guard before selecting subsequent work. Reconcile new
 milestones without repeating completed release or review tasks.
