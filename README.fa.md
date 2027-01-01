@@ -1,6 +1,6 @@
 # Xray MITM Domain Fronting برای OpenWrt
 
-**نسخه:** `v0.4.11` · **راهنما:** [English](README.md) | فارسی · **پروژه:** [فهرست تغییرات](CHANGELOG.md) | [راهنمای مشارکت](CONTRIBUTING.md)
+**نسخه:** `v0.4.12` · **راهنما:** [English](README.md) | فارسی · **پروژه:** [فهرست تغییرات](CHANGELOG.md) | [راهنمای مشارکت](CONTRIBUTING.md)
 
 این پروژه سرویس مستقل Xray MITM-DomainFronting، داشبورد LuCI و مسیریابی اختیاری PassWall2 را برای روترهای رسمی OpenWrt 25.12 که از APK استفاده می‌کنند فراهم می‌کند.
 
@@ -36,20 +36,20 @@
 
 همین دستور برای نصب اولیه و به‌روزرسانی‌های بعدی استفاده می‌شود. اگر آدرس روتر متفاوت است، `192.168.1.1` را تغییر دهید.
 
-این دستورها صحت نصب‌کنندهٔ v0.4.11 را بررسی می‌کنند. نصب‌کننده از مخزن امضاشدهٔ پروژه استفاده می‌کند و فقط در صورت نیاز به وابستگی‌ها، مخازن رسمی OpenWrt را بررسی می‌کند. اگر مقدار SHA-256 مطابقت نداشت، نصب را متوقف و دستور منتشرشده را بررسی کنید. هرگز مرحلهٔ تأیید صحت را حذف نکنید.
+این دستورها صحت نصب‌کنندهٔ v0.4.12 را بررسی می‌کنند. نصب‌کننده از مخزن امضاشدهٔ پروژه استفاده می‌کند و فقط در صورت نیاز به وابستگی‌ها، مخازن رسمی OpenWrt را بررسی می‌کند. اگر مقدار SHA-256 مطابقت نداشت، نصب را متوقف و دستور منتشرشده را بررسی کنید. هرگز مرحلهٔ تأیید صحت را حذف نکنید.
 
 روتر ابتدا از `curl` استفاده می‌کند. اگر این ابزار نصب نباشد یا دانلود ناموفق باشد، روتر فایل ناقص را حذف می‌کند و همان نشانی را با `wget` امتحان می‌کند. اگر مقدار SHA-256 مطابقت نداشته باشد، نصب بلافاصله متوقف می‌شود.
 
 **macOS / Linux (Terminal)**
 
 ```sh
-ssh root@192.168.1.1 '(d=$(mktemp -d /tmp/xray-bootstrap.XXXXXX) || exit 1; cd $d || exit 1; u=https://github.com/duuuude/xray-mitm-openwrt/releases/download/v0.4.11/install.sh; ({ curl -q -fsSL --proto =https --proto-redir =https --max-time 90 -o install.sh $u || { rm -f install.sh && wget -T 30 -O install.sh $u; }; } && { test x$(sha256sum install.sh | cut -c1-64) = xa1ca2a7e36908b5a3973d49398023f1be3ef652c59265875a07661aa1238b0f6 || { echo Installer checksum mismatch >&2; exit 1; }; } && sh install.sh); rc=$?; rm -f install.sh; cd /; rmdir $d; exit $rc)'
+ssh root@192.168.1.1 '(d=$(mktemp -d /tmp/xray-bootstrap.XXXXXX) || exit 1; cd $d || exit 1; u=https://github.com/duuuude/xray-mitm-openwrt/releases/download/v0.4.12/install.sh; ({ curl -q -fsSL --proto =https --proto-redir =https --max-time 90 -o install.sh $u || { rm -f install.sh && wget -T 30 -O install.sh $u; }; } && { test x$(sha256sum install.sh | cut -c1-64) = xa1ca2a7e36908b5a3973d49398023f1be3ef652c59265875a07661aa1238b0f6 || { echo Installer checksum mismatch >&2; exit 1; }; } && sh install.sh); rc=$?; rm -f install.sh; cd /; rmdir $d; exit $rc)'
 ```
 
 **Windows (PowerShell)**
 
 ```powershell
-ssh.exe root@192.168.1.1 '(d=$(mktemp -d /tmp/xray-bootstrap.XXXXXX) || exit 1; cd $d || exit 1; u=https://github.com/duuuude/xray-mitm-openwrt/releases/download/v0.4.11/install.sh; ({ curl -q -fsSL --proto =https --proto-redir =https --max-time 90 -o install.sh $u || { rm -f install.sh && wget -T 30 -O install.sh $u; }; } && { test x$(sha256sum install.sh | cut -c1-64) = xa1ca2a7e36908b5a3973d49398023f1be3ef652c59265875a07661aa1238b0f6 || { echo Installer checksum mismatch >&2; exit 1; }; } && sh install.sh); rc=$?; rm -f install.sh; cd /; rmdir $d; exit $rc)'
+ssh.exe root@192.168.1.1 '(d=$(mktemp -d /tmp/xray-bootstrap.XXXXXX) || exit 1; cd $d || exit 1; u=https://github.com/duuuude/xray-mitm-openwrt/releases/download/v0.4.12/install.sh; ({ curl -q -fsSL --proto =https --proto-redir =https --max-time 90 -o install.sh $u || { rm -f install.sh && wget -T 30 -O install.sh $u; }; } && { test x$(sha256sum install.sh | cut -c1-64) = xa1ca2a7e36908b5a3973d49398023f1be3ef652c59265875a07661aa1238b0f6 || { echo Installer checksum mismatch >&2; exit 1; }; } && sh install.sh); rc=$?; rm -f install.sh; cd /; rmdir $d; exit $rc)'
 ```
 
 اگر از قبل داخل SSH روتر هستید:
@@ -57,7 +57,7 @@ ssh.exe root@192.168.1.1 '(d=$(mktemp -d /tmp/xray-bootstrap.XXXXXX) || exit 1; 
 **ROUTER:**
 
 ```sh
-(d=$(mktemp -d /tmp/xray-bootstrap.XXXXXX) || exit 1; cd $d || exit 1; u=https://github.com/duuuude/xray-mitm-openwrt/releases/download/v0.4.11/install.sh; ({ curl -q -fsSL --proto =https --proto-redir =https --max-time 90 -o install.sh $u || { rm -f install.sh && wget -T 30 -O install.sh $u; }; } && { test x$(sha256sum install.sh | cut -c1-64) = xa1ca2a7e36908b5a3973d49398023f1be3ef652c59265875a07661aa1238b0f6 || { echo Installer checksum mismatch >&2; exit 1; }; } && sh install.sh); rc=$?; rm -f install.sh; cd /; rmdir $d; exit $rc)
+(d=$(mktemp -d /tmp/xray-bootstrap.XXXXXX) || exit 1; cd $d || exit 1; u=https://github.com/duuuude/xray-mitm-openwrt/releases/download/v0.4.12/install.sh; ({ curl -q -fsSL --proto =https --proto-redir =https --max-time 90 -o install.sh $u || { rm -f install.sh && wget -T 30 -O install.sh $u; }; } && { test x$(sha256sum install.sh | cut -c1-64) = xa1ca2a7e36908b5a3973d49398023f1be3ef652c59265875a07661aa1238b0f6 || { echo Installer checksum mismatch >&2; exit 1; }; } && sh install.sh); rc=$?; rm -f install.sh; cd /; rmdir $d; exit $rc)
 ```
 
 نصب‌کننده نسخه OpenWrt و package manager را شناسایی می‌کند، checksum نصب‌کننده و feed امضاشده را بررسی می‌کند، نسخه پشتیبان محافظت‌شده می‌سازد و فقط بسته‌های پروژه را نصب یا به‌روزرسانی می‌کند. فقط سه نسخه پشتیبان جدید پروژه نگه داشته می‌شوند و فایل‌های نامرتبط در پوشه پشتیبان دست‌نخورده می‌مانند. PassWall2 نصب نمی‌شود، گواهی ساخته نمی‌شود، MITM روشن نمی‌شود و مسیریابی تغییر نمی‌کند.
