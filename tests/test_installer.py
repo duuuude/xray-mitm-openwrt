@@ -117,6 +117,39 @@ class InstallerTests(unittest.TestCase):
         """
         for tool in ("curl", "wget", "uclient-fetch"):
             self.write_fake(tool, key_download)
+        self.write_fake("ubus", """
+            import json
+            import os
+            import sys
+            from pathlib import Path
+
+            assert sys.argv[1:] == ["call", "service", "list", '{"name":"xray-mitm"}']
+            if os.environ.get("FAIL_STATUS"):
+                raise SystemExit(1)
+            state = Path(os.environ["XRAY_MITM_APK_LOG"]).with_name("service-state")
+            print(json.dumps({"xray-mitm": {"instances": {"instance1": {"running": True}}}}
+                             if state.exists() else {}))
+        """)
+        self.write_fake("jsonfilter", """
+            import json
+            import sys
+            obj = json.loads(sys.argv[2])
+            if sys.argv[4] == "@":
+                print(json.dumps(obj))
+            else:
+                assert sys.argv[4] == '@["xray-mitm"].instances.*.running'
+                print(str(obj["xray-mitm"]["instances"]["instance1"]["running"]).lower())
+        """)
+        self.write_fake("xray-mitmctl", """
+            import os
+            import sys
+            from pathlib import Path
+            assert sys.argv[1:] == ["service", "stop"]
+            root = Path(os.environ["XRAY_MITM_APK_LOG"]).parent
+            (root / "stop-called").touch()
+            if not os.environ.get("IGNORE_STOP"):
+                (root / "service-state").unlink()
+        """)
         self.write_fake(
             "apk",
             """
@@ -152,6 +185,8 @@ class InstallerTests(unittest.TestCase):
                 if os.environ.get("UNRESOLVED") or (len(indexes) == 1 and os.environ.get("NEED_DEPS")):
                     raise SystemExit(1)
                 raise SystemExit(0)
+            if os.environ.get("START_SERVICE") == args[0]:
+                Path(os.environ["XRAY_MITM_APK_LOG"]).with_name("service-state").touch()
             if args[0] in ("add", "upgrade") and os.environ.get("FAKE_SIDECAR") == args[0]:
                 side = Path(os.environ["XRAY_MITM_CONFIG_FILE"] + ".apk-new")
                 if side.exists():
@@ -773,6 +808,36 @@ class InstallerTests(unittest.TestCase):
         self.assertFalse(self.repository_file.exists())
         self.assertFalse(self.keep_file.exists())
         self.assertEqual(self.world_file.read_text(), previous_world)
+
+    def test_restore_stopped_service_after_package_hooks(self):
+        for phase, fail in (("add", True), ("upgrade", True), ("upgrade", False)):
+            with self.subTest(phase=phase, fail=fail):
+                stop = self.root / "stop-called"
+                stop.unlink(missing_ok=True)
+                result = self.run_installer(extra_env={
+                    "START_SERVICE": phase, f"FAKE_APK_{phase.upper()}_FAIL": str(int(fail)),
+                })
+                self.assertEqual(result.returncode, int(fail), result.stderr)
+                self.assertTrue(stop.exists())
+                self.assertFalse((self.root / "service-state").exists())
+
+    def test_running_service_is_not_stopped(self):
+        (self.root / "service-state").touch()
+        result = self.run_installer()
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertFalse((self.root / "stop-called").exists())
+
+    def test_unknown_service_state_blocks_writes(self):
+        result = self.run_installer(extra_env={"FAIL_STATUS": "1"})
+        self.assertNotEqual(result.returncode, 0)
+        self.assertNotIn(["add", *PAIR], self.apk_calls())
+        self.assertFalse((self.root / "stop-called").exists())
+
+    def test_unconfirmed_stop_blocks_success(self):
+        result = self.run_installer(extra_env={"START_SERVICE": "upgrade", "IGNORE_STOP": "1"})
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("Cannot confirm xray-mitm is stopped", result.stderr)
+        self.assertNotIn("installation/update complete", result.stdout)
 
     def test_apk_failure_reports_installed_pair_from_one_offline_query(self):
         cases = (

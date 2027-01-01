@@ -21,7 +21,7 @@ VERSION_CHECK = ROOT / "scripts/check-release-version.sh"
 RELEASE_NOTES = ROOT / "scripts/release-notes.sh"
 EXPECTED_KEY_SHA256 = "3e0dc07ffef69d1512500b6add486381d8c261a8ec3fcce54fa403b35320df8a"
 # Pin the candidate staged by the publisher separately from the released guide pin.
-EXPECTED_INSTALLER_SHA256 = "a1ca2a7e36908b5a3973d49398023f1be3ef652c59265875a07661aa1238b0f6"
+EXPECTED_INSTALLER_SHA256 = "f2dbbd80599829180c6a998191cd6f28012c9adb79a480cf75dd1063a94f8291"
 PACKAGE_VERSION = next(
     line.split(":=", 1)[1].strip()
     for line in (ROOT / "xray-mitm/Makefile").read_text(encoding="utf-8").splitlines()
