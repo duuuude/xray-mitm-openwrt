@@ -7,10 +7,14 @@ versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [0.4.12] - 2026-12-31
+
 ### Fixed
 
 - Block the PassWall2 Fastly preview when Xray cannot validate the required `FASTLY` geodata entry. Recheck it before applying the preview.
+- Check the Fastly, Reddit and CNN domain entries and require matching `geosite.dat` files for PassWall2 and Xray MITM. Preview and apply now explain the mismatch before changing routing. The comparison covers the whole file, including unrelated entries.
 - Verify the active PassWall2 proxy and its listener after restart. Restore the previous routing if the proxy fails to start even when PassWall2 reports success.
+- Avoid downloading the OpenWrt SDK twice. The APK and IPK builds check the bundled SDK version and tools in the pinned images for 25.12.5 and 24.10.8 and record which SDK they used.
 
 ## [0.4.11] - 2026-12-28
 
@@ -313,7 +317,8 @@ versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - LuCI service, certificate lifecycle, health-check, and optional PassWall2 controls.
 - English and Persian installation and operating instructions.
 
-[Unreleased]: https://github.com/duuuude/xray-mitm-openwrt/compare/v0.4.11...HEAD
+[Unreleased]: https://github.com/duuuude/xray-mitm-openwrt/compare/v0.4.12...HEAD
+[0.4.12]: https://github.com/duuuude/xray-mitm-openwrt/compare/v0.4.11...v0.4.12
 [0.4.11]: https://github.com/duuuude/xray-mitm-openwrt/compare/v0.4.10...v0.4.11
 [0.4.10]: https://github.com/duuuude/xray-mitm-openwrt/compare/v0.4.9...v0.4.10
 [0.4.9]: https://github.com/duuuude/xray-mitm-openwrt/compare/v0.4.8...v0.4.9

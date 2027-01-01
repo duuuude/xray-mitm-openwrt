@@ -1,6 +1,6 @@
 # Xray MITM OpenWrt — Master Plan
 
-Milestone roadmap last audited on 2026-12-30.
+Milestone roadmap last audited on 2026-12-31.
 
 This plan is based on the actual canonical repository, not on an earlier plan
 or historical checkout.
@@ -11,8 +11,8 @@ The authoritative source is:
 
 - Repository: `https://github.com/duuuude/xray-mitm-openwrt.git`
 - Public branch: `main`
-- Review/audit baseline: `766c51d6a4e011823df579966751140ed1460403`, observed
-  on main after PR #135 on 2026-12-30.
+- Review/audit baseline: `e8a4125cc037ab5b93e32ef7d38f53a59468ed50`, observed
+  on main after PR #139 on 2026-12-31.
 - Published package baseline: [v0.4.11](https://github.com/duuuude/xray-mitm-openwrt/releases/tag/v0.4.11),
   `0.4.11-r1`, for OpenWrt 25.12/APK.
 - Canonical clone root: `<repo-root>`
@@ -908,19 +908,29 @@ matrix or clearly label manual inputs as unsupported experiments.
 
 ## Priority order and PR discipline
 
-### Proposed priorities for v0.4.12
+### v0.4.12 preparation
 
-1. **Test the optional PassWall2 Fastly selector first.** The default Xray
-   configuration uses explicit prefixes, but PassWall2 still generates
-   `geoip:fastly` for the Fastly-backed bundle. The saved-rule failure above
-   establishes a risk. The disabled PassWall2 test never selected the bundle.
-   In isolated OpenWrt 25.12.5, compare the generated configuration with the
-   selector off and on using stock geodata. Check the IP and domain lists
-   separately. Confirm whether Xray accepts the result before choosing a fix.
-   If the lookup fails, first make preview explain the missing dependency
-   before applying any changes. Test compatible geodata as a positive control.
-   Preserve saved rules, existing routing and the default selection.
-2. **Exercise the published upgrade path.** Test v0.4.10 to v0.4.11 in
+1. **Completed the Fastly selector investigation.** In isolated OpenWrt
+   25.12.5, stock geodata lacked `geoip:fastly`. PassWall2 reported success
+   even though Xray rejected the generated rules and the listener disappeared.
+   [PR #138](https://github.com/duuuude/xray-mitm-openwrt/pull/138) added
+   preview and apply checks and verifies the replacement proxy and listener.
+   With a synthetic Fastly range, Xray and sing-box both activated and
+   rolled back. An injected sing-box failure restored the previous routing.
+2. **Completed the domain mismatch check.** With production geodata both
+   proxies routed 42 test destinations as expected. The stock MITM list
+   omitted two Fastly domains. [PR #139](https://github.com/duuuude/xray-mitm-openwrt/pull/139)
+   checks the full domain files on disk and rejects differences before
+   changing routing. In isolated testing with matching data, both proxies
+   reached a controlled HTTPS origin when the client supplied a Fastly
+   hostname. The same IP without a hostname hit the block rule. These
+   tests used a local origin and a test CA.
+3. **Completed the SDK timeout fix.** PR #139 also removed redundant
+   SDK downloads for the two pinned targets. The [APK build](https://github.com/duuuude/xray-mitm-openwrt/actions/runs/52984498277)
+   and [IPK build](https://github.com/duuuude/xray-mitm-openwrt/actions/runs/52984498265)
+   passed on the audit baseline. Both package sets and build records were
+   verified for that commit, which still carried version 0.4.11.
+4. **Open upgrade coverage.** Test v0.4.10 to v0.4.11 in
    isolated OpenWrt with an edited configuration, existing `.apk-new` and
    fixture certificates. Verify both installed versions, file bytes and
    permissions, startup and a repeat install. Compare a partial upgrade
@@ -1237,10 +1247,13 @@ A documentation milestone does not itself initiate this release sequence.
 
 ## Recommended next state change
 
-After an authorized merge of this roadmap update, check roadmap freshness
-on synchronized main. Start with the isolated Fastly selector comparison.
-Record the failing stage or the successful control before proposing code.
-Keep v0.4.11 as the public baseline until a later release is verified.
+Validate the v0.4.12 candidate packages in isolated OpenWrt, including
+an upgrade from v0.4.11 and the Fastly preview and rollback paths.
+After the release metadata merge, reconcile the roadmap against that
+commit in a roadmap-only change. Run preflight and verify both main
+builds on the final commit. Keep v0.4.11 as the public baseline until
+a later release is verified. Record required device and browser evidence
+and owner approval separately before signing.
 
 Refresh the roadmap guard before selecting subsequent work. Reconcile new
 milestones without repeating completed release or review tasks.
