@@ -1,6 +1,6 @@
 # Xray MITM OpenWrt — Master Plan
 
-Milestone roadmap last audited on 2026-12-31.
+Milestone roadmap last audited on 2027-01-01.
 
 This plan is based on the actual canonical repository, not on an earlier plan
 or historical checkout.
@@ -11,10 +11,10 @@ The authoritative source is:
 
 - Repository: `https://github.com/duuuude/xray-mitm-openwrt.git`
 - Public branch: `main`
-- Review/audit baseline: `acc3b8eb97ee56707337e0c6560b0060e0a6a42c`, observed
-  on main after PR #140.
-- Published package baseline: [v0.4.11](https://github.com/duuuude/xray-mitm-openwrt/releases/tag/v0.4.11),
-  `0.4.11-r1`, for OpenWrt 25.12/APK.
+- Review/audit baseline: `746456c52c7aba94146bb1a22b25a9a2d66d7374`, observed
+  on main after PR #142.
+- Published package baseline: [v0.4.12](https://github.com/duuuude/xray-mitm-openwrt/releases/tag/v0.4.12),
+  `0.4.12-r1`, for OpenWrt 25.12/APK.
 - Canonical clone root: `<repo-root>`
 - Temporary task worktrees: `<workspace-root>/worktrees/`
 
@@ -27,7 +27,27 @@ Use one canonical clone for repository work and create isolated task worktrees
 only under `<workspace-root>/worktrees/`. Any destructive cleanup must follow
 the safety rules in `AGENTS.md`; ambiguous work is not removed automatically.
 
-## Published milestone — v0.4.11 published on 2026-12-29
+## Published milestone — v0.4.12 published on 2027-01-01
+
+The verified signed tag resolves to `e8ea1ac0777d767c3947f6fdf44a2a3e0aade7c7`.
+[PR #141](https://github.com/duuuude/xray-mitm-openwrt/pull/141) reconciled
+the roadmap after candidate validation. Preflight passed on that merge.
+The [APK build](https://github.com/duuuude/xray-mitm-openwrt/actions/runs/53137026564)
+and [IPK build](https://github.com/duuuude/xray-mitm-openwrt/actions/runs/53137026608)
+passed and their artifacts were verified. The [publisher](https://github.com/duuuude/xray-mitm-openwrt/actions/runs/53158226237)
+promoted the APK pair. All 14 release assets matched GitHub digests and
+all 15 Pages files matched the signed audit. The SDK verified the index
+with the committed public key. The IPK build remains compatibility evidence.
+
+In isolated OpenWrt 25.12.5, the published installer passed a fresh install
+using wget fallback and a repeat install using curl through a local HTTPS
+mirror. Configuration survived and the service stayed disabled.
+[PR #142](https://github.com/duuuude/xray-mitm-openwrt/pull/142) updated
+both guides and CI. The [portability checks](https://github.com/duuuude/xray-mitm-openwrt/actions/runs/53161321389)
+passed on macOS, Windows and Ubuntu. All six public commands matched the
+release URL, checksum and tested bootstrap.
+
+## Previous milestone — v0.4.11 published on 2026-12-29
 
 The signed tag resolves to `28e29bdd838ff9d860021035b1656304a25cc48b`.
 [PR #134](https://github.com/duuuude/xray-mitm-openwrt/pull/134) reconciled
@@ -854,7 +874,7 @@ owner-approved merge before selecting another PR.
 
 ### Completed publication and future owner gates
 
-Keep both guides and the public asset check pinned to v0.4.11 until a
+Keep both guides and the public asset check pinned to v0.4.12 until a
 subsequent approved release has been published and verified. Preserve the
 existing release assets and tags.
 
@@ -908,7 +928,21 @@ matrix or clearly label manual inputs as unsupported experiments.
 
 ## Priority order and PR discipline
 
-### v0.4.12 preparation
+### Proposed priorities for v0.4.13
+
+1. **Test recovery after a partial APK upgrade to v0.4.12.** In disposable
+   OpenWrt 25.12.5, start with the signed v0.4.11 pair, an edited configuration,
+   a pending `.apk-new` and fixture certificates. Use the published installer
+   and a local mirror. Inject failures before and after each package write.
+   Compare the reported core and LuCI versions with the installed manifest.
+   Check feed and package selection recovery separately from installed versions.
+   Verify file contents, ownership, permissions and service state after failure
+   and after an explicit retry. Reproduce any defect before proposing a fix.
+2. **Cover the older upgrade path.** Repeat the checks from v0.4.10 to
+   v0.4.11, including startup and a repeat install. Compare the results
+   with the earlier v0.4.9 to v0.4.10 failure tests.
+
+### Completed v0.4.12 preparation
 
 1. **Completed the Fastly selector investigation.** In isolated OpenWrt
    25.12.5, stock geodata lacked `geoip:fastly`. PassWall2 reported success
@@ -939,12 +973,6 @@ matrix or clearly label manual inputs as unsupported experiments.
    OpenWrt 24.10.8 passed clean and repeat IPK installation.
    Temporary AX4200 staging passed browser checks and restoration.
    The installed pair remained on v0.4.10.
-5. **Open upgrade coverage.** Test v0.4.10 to v0.4.11 in
-   isolated OpenWrt with an edited configuration, existing `.apk-new` and
-   fixture certificates. Verify both installed versions, file bytes and
-   permissions, startup and a repeat install. Compare a partial upgrade
-   and explicit retry against the earlier failure tests. Use the results
-   to decide whether another installer change is justified.
 
 ### Completed priorities for v0.4.11
 
@@ -1256,9 +1284,9 @@ A documentation milestone does not itself initiate this release sequence.
 
 ## Recommended next state change
 
-Run the v0.4.12 preflight and verify both main package builds on the final
-commit. Keep v0.4.11 as the public baseline until a later release is
-verified. Signing and publication require separate owner authorization.
+Run the isolated v0.4.11 to v0.4.12 failure and retry tests first.
+Use the results to decide whether v0.4.13 needs an installer change.
+Keep v0.4.12 as the public baseline until a later release is verified.
 
 Refresh the roadmap guard before selecting subsequent work. Reconcile new
 milestones without repeating completed release or review tasks.
