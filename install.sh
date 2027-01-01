@@ -167,10 +167,47 @@ report_installed_versions() {
 	' "$work_dir/installed" >&2
 }
 
+# OpenWrt's package hooks can start a provisioned service even when it was
+# manually stopped. Query procd directly so a failed query cannot look stopped.
+service_state() {
+	reply="$(ubus call service list '{"name":"xray-mitm"}' 2>/dev/null)" || return 1
+	object="$(jsonfilter -s "$reply" -e '@' 2>/dev/null)" || return 1
+	case "$(printf '%s' "$object" | tr -d ' \t\r\n')" in
+		'{}'|'{"xray-mitm":{}}') printf '%s\n' stopped; return ;;
+	esac
+	running="$(jsonfilter -s "$reply" -e '@["xray-mitm"].instances.*.running' 2>/dev/null)" || return 1
+	case "$running" in
+		true) printf '%s\n' running ;;
+		false) printf '%s\n' stopped ;;
+		*) return 1 ;;
+	esac
+}
+
+restore_stopped_service() {
+	[ "$preserve_stop" = 1 ] || return 0
+	preserve_stop=0
+	current="$(service_state)" || return 1
+	if [ "$current" = running ]; then
+		xray-mitmctl service stop >/dev/null 2>&1 || return 1
+		[ "$(service_state)" = stopped ] || return 1
+	fi
+}
+
+capture_service_state() {
+	before_service="$(service_state)" || die 'Cannot determine xray-mitm service state before installation.'
+	if [ "$before_service" = stopped ]; then
+		preserve_stop=1
+	fi
+}
+
 cleanup() {
 	status=$?
 	trap - EXIT
 	trap '' HUP INT TERM
+	if ! restore_stopped_service; then
+		printf '%s\n' 'ERROR: Cannot confirm xray-mitm is stopped. Check the service before retrying.' >&2
+		status=1
+	fi
 	if [ -n "$sidecar_tmp" ]; then
 		rm -f "$sidecar_tmp" || status=1
 	fi
@@ -382,6 +419,7 @@ work_dir="$(mktemp -d "${TMPDIR:-/tmp}/xray-mitm-install.XXXXXX")"
 # Rollback is valid only after this invocation has captured its own snapshots.
 feed_state_changed=0
 apk_attempted=0
+preserve_stop=0
 sidecar_armed=0
 sidecar_tmp=''
 sidecar="$CONFIG_FILE.apk-new"
@@ -555,6 +593,7 @@ if [ "$PLATFORM_PACKAGE_MANAGER" = 'apk' ]; then
 	fi
 
 	say 'Installing or updating xray-mitm and its LuCI page...'
+	capture_service_state
 	if [ -f "$sidecar_copy" ]; then
 		sidecar_matches "$sidecar" || die '.apk-new changed during preparation.'
 		sidecar_armed=1
@@ -583,6 +622,7 @@ if [ "$PLATFORM_PACKAGE_MANAGER" = 'apk' ]; then
 	fi
 else
 	say 'Installing or updating xray-mitm and its LuCI page...'
+	capture_service_state
 	if ! "$OPKG_BIN" update; then
 		if restore_feed_state; then
 			feed_state_changed=0
@@ -608,6 +648,7 @@ else
 	fi
 fi
 feed_state_changed=0
+restore_stopped_service || die 'Cannot confirm xray-mitm is stopped. Check the service before retrying.'
 restore_sidecar || exit 1
 
 if [ "$PLATFORM_PACKAGE_MANAGER" = 'apk' ] && [ -r "$APK_WORLD" ]; then
@@ -627,5 +668,6 @@ fi
 say 'Open LuCI over HTTPS, then go to Services -> MITM Domain Fronting.'
 say 'In Basic -> Setup, select Set up automatically when setup is needed.'
 say 'Download the public certificate there, then use Basic -> Routing for optional PassWall2 rules.'
-say 'Existing configuration, CA state, service state, and PassWall2 routing are preserved.'
+say 'Existing configuration, CA state, and PassWall2 routing are preserved.'
+say 'OpenWrt may start xray-mitm during an upgrade. The installer restores a previously stopped service.'
 say 'Install only mycert.crt on client devices. Keep mycert.key on the router and in protected backups.'
