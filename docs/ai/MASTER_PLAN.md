@@ -934,11 +934,11 @@ matrix or clearly label manual inputs as unsupported experiments.
    set the core version and LuCI fallback and updated the changelog.
    The isolated OpenWrt 25.12.5 installer upgrade from v0.4.11 preserved
    configuration, certificates and the pending `.apk-new`. A direct APK
-   upgrade replaced the pending file. Fastly preview rejected mismatched
-   geodata and rollback restored routing with matching test data.
+   upgrade replaced the pending file. Mismatched geodata blocked Fastly
+   before preview. With matching test data, rollback restored routing.
    OpenWrt 24.10.8 passed clean and repeat IPK installation.
    Temporary AX4200 staging passed browser checks and restoration.
-   The owner approved the UI. The installed pair remained on v0.4.10.
+   The installed pair remained on v0.4.10.
 5. **Open upgrade coverage.** Test v0.4.10 to v0.4.11 in
    isolated OpenWrt with an edited configuration, existing `.apk-new` and
    fixture certificates. Verify both installed versions, file bytes and
